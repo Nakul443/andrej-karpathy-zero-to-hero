@@ -267,30 +267,37 @@ Each name is built one character at a time:
     and repeat until you sample . (the end marker).
 """
 
-'''
-keepdim
-
-'''
 
 P = N.float()  # float copy of the counts; we'll normalize it into probabilities next
+P /= P.sum(1, keepdim=True) # every row inside 'P' now sums to 1
 
+'''
 P.sum(0, keepdim=True) # adds up each column (collapses the rows), giving a [1, 27] tensor of column totals
-print(P.sum(0, keepdim=True).shape)  # output: torch.Size([1,27])
+print(P.sum(0, keepdim=True).shape) # output: torch.Size([1,27]), 0 means add down each column (collapse the rows).
+print(P.sum(1, keepdim=True).shape) # output: torch.Size([27,1]), 1 means add across each row (collapse the columns).
+
+'''
 
 g = torch.Generator().manual_seed(2147483647)
 #  # ix is a standard python int, it'll make lookups easy and clean
 # ix = int(torch.multinomial(p, num_samples=1, replacement=True, generator=g).item())
 # print(itos[ix])
 
-for i in range(10):
+for i in range(50):
     ix = 0
     out = []
     while True:
-        p = N[ix].float()  # row ix from bigram count matrix 'N'
-        p = (
-            p / p.sum()
-        )  # normalizes the counts into a valid probability distribution summing to 1.0
-        # p = torch.ones(27) / 27.0
+        p = P[ix] # slicesout row ix from P (a 1D tensor of length 27)
+        # grabs 27 probabilities for what comes after the current character ix
+        # inside this loop will print a 27-element tensor on every single character of all 50 names
+        # (one probability for each possible next character, given that the current character index is ix).
+
+        # print("p", p)
+        # p = N[ix].float()  # row ix from bigram count matrix 'N'
+        # p = (
+        #     p / p.sum()
+        # )  # normalizes the counts into a valid probability distribution summing to 1.0
+        # # p = torch.ones(27) / 27.0
         ix = int(
             torch.multinomial(p, num_samples=1, replacement=True, generator=g).item()
         )
