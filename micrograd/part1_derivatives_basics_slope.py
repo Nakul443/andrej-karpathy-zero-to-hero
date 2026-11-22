@@ -1,7 +1,10 @@
+from pathlib import Path
+
 import matplotlib.pyplot as plt
 import numpy as np
 
 # EXERCISE 1: Plotting a function f(x) = 3x^2 - 4x + 5
+
 
 def f(x):
     return (
@@ -16,18 +19,22 @@ def f(x):
 # dtype: data type of the output array, optional. If not given, the data type is inferred from the input data.
 xs = np.arange(-5, 5, 0.25)
 ys = f(xs)
-plt.plot(xs, ys) # plots the function f(x) over the range of x values from -5 to 5 with a step size of 0.25
-plt.savefig("plot.png") # saves the plot as a PNG file named "plot.png" in the current working directory
+plt.plot(
+    xs, ys
+)  # plots the function f(x) over the range of x values from -5 to 5 with a step size of 0.25
+output_path = Path(__file__).parent / "plot.png"
+plt.savefig(
+    output_path
+)  # saves the plot as a PNG file named "plot.png" in the current working directory
 
 
-#---------------------------------------------------------------------------------------------------------------------------------#
+# ---------------------------------------------------------------------------------------------------------------------------------#
 
 # EXERCISE 2: Calculating the derivative of f(x) at a specific point x
 
 # now let's plot the function f(x) and its derivative f'(x) on the same graph'
 # in simple words, here we are going to calculate the slope of the function f(x) at a specific point x,
 # which is the derivative f'(x), and then plot both the function and its derivative on the same graph
-
 
 
 # h = 0.001
@@ -38,7 +45,7 @@ plt.savefig("plot.png") # saves the plot as a PNG file named "plot.png" in the c
 # print((f(x+h) - f(x)) / h) # this tells us how much the function is changing per unit change in x, which is the definition of the derivative f'(x)
 
 
-#---------------------------------------------------------------------------------------------------------------------------------------------#
+# ---------------------------------------------------------------------------------------------------------------------------------------------#
 
 # EXERCISE 3: Calculating the derivative of a more complex function
 
@@ -46,7 +53,7 @@ plt.savefig("plot.png") # saves the plot as a PNG file named "plot.png" in the c
 a = 2.0
 b = -3.0
 c = 10.0
-d = a*b + c
+d = a * b + c
 # print(d) # this is a simple linear combination of the variables a, b, and c
 
 
@@ -59,9 +66,9 @@ a = 2.0
 b = -3.0
 c = 10.0
 
-d1 = a*b + c
+d1 = a * b + c
 a += h
-d2 = (a)*b + c
+d2 = (a) * b + c
 
 # print('d1:', d1)
 # print('d2:', d2) # d2 will be slightly lower than d1 because we increased a by a small amount h, which makes the product a*b slightly larger, and thus d2 slightly smaller than d1
@@ -76,9 +83,9 @@ a = 2.0
 b = -3.0
 c = 10.0
 
-d1 = a*b + c
+d1 = a * b + c
 b += h
-d2 = a*(b) + c
+d2 = a * (b) + c
 
 # print('d1:', d1)
 # print('d2:', d2) # d2 will be slightly larger than d1 because we increased b by a small amount h, which makes the product a*b slightly larger
@@ -92,15 +99,18 @@ a = 2.0
 b = -3.0
 c = 10.0
 
-d1 = a*b + c
+d1 = a * b + c
 c += h
-d2 = a*b + c
+d2 = a * b + c
 
-print('d1:', d1)
-print('d2:', d2) # d2 will be slightly larger than d1 because we increased c by a small amount h, which makes d2 slightly larger than d1
+print("d1:", d1)
+print(
+    "d2:", d2
+)  # d2 will be slightly larger than d1 because we increased c by a small amount h, which makes d2 slightly larger than d1
 # since d2 is larger than d1, the slope is positive, which means that increasing c increases d, and vice versa
-print('slope', (d2 - d1) / h) # this is the derivative of d with respect to c, which tells us how much d changes when we change c by h
+print(
+    "slope", (d2 - d1) / h
+)  # this is the derivative of d with respect to c, which tells us how much d changes when we change c by h
 
 
-#---------------------------------------------------------------------------------------------------------------------------------------------#
-
+# ---------------------------------------------------------------------------------------------------------------------------------------------#

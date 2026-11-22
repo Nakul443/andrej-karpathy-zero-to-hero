@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from graph_visualisation import draw_dot
 
 from micrograd.part2_defining_data_structures_objects import Value
@@ -31,7 +33,8 @@ o.label = "o"
 o.backward()
 
 # 4. Render the graph with the computed gradients
-draw_dot(o, format="svg", rankdir="LR").render("graph", view=True)
+output_path = Path(__file__).parent / "graph"
+draw_dot(o, format="svg", rankdir="LR").render(str(output_path), view=True)
 
 
 # https://youtu.be/VMj-3S1tku0?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ&t=4703

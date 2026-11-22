@@ -1,3 +1,7 @@
 .venv/
 __pycache__/
 *.pyc
+bigram_plot.png
+graph.svg
+plot.png
+graph
