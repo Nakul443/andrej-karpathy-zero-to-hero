@@ -14,9 +14,9 @@ with open(names_file, "r") as f:
 # 2. Build character vocabulary & integer mappings (stoi and itos)
 # 26 lowercase English letters + special '.' character for start/end token
 chars = sorted(list(set("".join(words))))
-stoi = {s: i + 1 for i, s in enumerate(chars)}
+stoi = {s: i + 1 for i, s in enumerate(chars)} # maps {'a': 1, 'b': 2, .......}
 stoi["."] = 0
-itos = {i: s for s, i in stoi.items()}
+itos = {i: s for s, i in stoi.items()} # maps stoi inversely {1: 'a', 2: 'b', ......}
 
 # --------------------------------------------------------------------------------------------------------------------
 # 3. Create and populate the 27x27 bigram count matrix N
