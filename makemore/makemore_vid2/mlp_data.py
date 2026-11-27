@@ -30,7 +30,7 @@ vocab_size = len(itos)
 # --------------------------------------------------------------------------------------------------
 
 # build the dataset
-block_size = 3  # context length: how many characters do we take to predict the next one?
+block_size = 5  # context length: how many characters do we take to predict the next one?
 # we're taking 3 characters to predict the fourth one
 
 

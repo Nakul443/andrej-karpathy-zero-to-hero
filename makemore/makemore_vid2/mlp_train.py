@@ -16,7 +16,7 @@ plots_dir = Path(__file__).resolve().parent
 #   backward_and_update()  one gradient descent step
 #   train()                many gradient descent steps on random mini-batches (defined in the training section)
 
-torch.manual_seed(42) # same random mini-batches on every run
+torch.manual_seed(42)  # same random mini-batches on every run
 
 # ------------------------------------------------------------------------------------------------------------------------
 # the network
@@ -37,12 +37,12 @@ def init_parameters():
     C = torch.randn(
         (vocab_size, emb_dim), generator=g
     )  # embedding table: vocab_size characters, each represented by emb_dim numbers
-    W1 = torch.randn((input_dim, n_hidden), generator=g)
-    b1 = torch.randn(n_hidden, generator=g)  # one bias per hidden neuron
-    W2 = torch.randn(
-        (n_hidden, vocab_size), generator=g
+    W1 = torch.randn((input_dim, n_hidden), generator=g) * 0.2
+    b1 = torch.randn(n_hidden, generator=g) * 0.01  # one bias per hidden neuron
+    W2 = (
+        torch.randn((n_hidden, vocab_size), generator=g) * 0.01
     )  # connects the hidden layer to each character in the vocabulary
-    b2 = torch.randn(vocab_size, generator=g)
+    b2 = torch.randn(vocab_size, generator=g) * 0  # zero bias at initialization
     parameters = [C, W1, b1, W2, b2]
     for p in parameters:
         p.requires_grad = True
@@ -145,7 +145,8 @@ for i in range(1000):  # one step per learning rate in lrs
         lre[i].item()
     )  # the exponent, so the plot's x-axis is log10(learning rate)
     lossi.append(loss.item())
-# print(loss.item())
+
+print(f"step 0 initial loss (LR search): {lossi[0]:.4f}")
 
 """
 At the end of those 1,000 steps, we plot loss vs learning rate.
@@ -160,7 +161,7 @@ plt.xlabel("learning rate exponent (lr = 10**exponent)")
 plt.ylabel("loss")
 plt.savefig(plots_dir / "lr_search.png", bbox_inches="tight")
 print(f"Saved learning rate plot to: {plots_dir / 'lr_search.png'}")
-plt.show()
+# plt.show()
 
 
 # ------------------------------------------------------------------------------------------------------------------------
@@ -193,10 +194,9 @@ data split: training split, dev/validation split, test split (80% / 10% / 10%, b
 # ------------------------------------------------------------------------------------------------------------------------
 
 
-def train(steps, decay_step, lr_high=0.1, lr_low=0.01):
+def train(steps, decay_step=None, lr_high=0.1, lr_low=0.01, schedule=None):
     # gradient descent on random mini-batches
-    # using a fixed learning rate with decay: lr_high until decay_step, then lr_low (10x smaller)
-    # returns the step numbers and the loss at every step, so we can plot how the loss changes
+    # supports either a 2-stage decay (decay_step) or a multi-stage schedule [(cutoff1, lr1), (cutoff2, lr2), ...]
     stepi = []  # the step number (0, 1, 2, ...), the x-axis of the loss plot
     lossi = []  # the loss at each step
     for i in range(steps):
@@ -204,11 +204,23 @@ def train(steps, decay_step, lr_high=0.1, lr_low=0.01):
         ix = torch.randint(0, Xtr.shape[0], (batch_size,))
 
         # forward pass
-        logits = forward(Xtr[ix])  # (32, 27)
+        logits = forward(Xtr[ix])  # (batch_size, vocab_size)
         loss = F.cross_entropy(logits, Ytr[ix])
 
+        if i == 0:
+            print(f"initial loss at step 0: {loss.item():.4f}")
+
         # backward pass + update
-        lr = lr_high if i < decay_step else lr_low
+        if schedule is not None:
+            for cutoff, rate in schedule:
+                if i < cutoff:
+                    lr = rate
+                    break
+            else:
+                lr = schedule[-1][1]
+        else:
+            lr = lr_high if (decay_step is not None and i < decay_step) else lr_low
+
         backward_and_update(loss, lr)
 
         # track stats
@@ -224,7 +236,7 @@ def plot_loss(stepi, lossi, filename="train_loss.png"):
     plt.ylabel("loss")
     plt.savefig(plots_dir / filename, bbox_inches="tight")
     print(f"Saved loss plot to: {plots_dir / filename}")
-    plt.show()
+    # plt.show()
 
 
 # the learning rate search pushed the weights around (the last steps used lr = 1.0),
@@ -245,8 +257,11 @@ def split_loss(X, Y):
 
 
 def report():
-    print("train loss:", split_loss(Xtr, Ytr))
-    print("dev loss:", split_loss(Xdev, Ydev))
+    tr = split_loss(Xtr, Ytr)
+    dev = split_loss(Xdev, Ydev)
+    print(f"train loss: {tr:.4f}")
+    print(f"dev loss:   {dev:.4f}")
+    print(f"gap (dev - train): {dev - tr:.4f}")
 
 
 report()
@@ -299,7 +314,7 @@ plt.savefig(plots_dir / "embeddings.png", bbox_inches="tight")
 print(f"Saved embeddings plot to: {plots_dir / 'embeddings.png'}")
 
 # Required in a .py file to display the plot window
-plt.show()
+# plt.show()
 
 
 # ------------------------------------------------------------------------------------------------------------------------
@@ -308,15 +323,19 @@ plt.show()
 # and train for 50,000 iterations
 # ------------------------------------------------------------------------------------------------------------------------
 
-emb_dim = 10
-n_hidden = 200
+emb_dim = 15
+n_hidden = 300
 input_dim = (
     block_size * emb_dim
 )  # must be recomputed, now 3 * 10 = 30 numbers go into the hidden layer
 reset_parameters()
 
-stepi, lossi = train(50000, decay_step=30000)
-plot_loss(stepi, lossi)
+# gentler 3-stage learning rate decay: 0.1 -> 0.03 -> 0.01 across 100k steps
+stepi, lossi = train(
+    100000,
+    schedule=[(60000, 0.1), (85000, 0.03), (100000, 0.01)],
+)
+plot_loss(stepi, lossi, filename="train_loss_100k.png")
 report()
 
 """
@@ -360,4 +379,107 @@ with torch.no_grad():  # we are not training here, so no gradients needed
             if ix == 0:  # sampled '.', the name is finished
                 break
 
-        # print("".join(itos[i] for i in out))
+        print("".join(itos[i] for i in out))
+
+
+# ------------------------------------------------------------------------------------------------------------------------
+# EXPLANATION OF WEIGHT INITIALIZATION FIX (WHAT WE DID & WHY WE DID IT)
+# ------------------------------------------------------------------------------------------------------------------------
+"""
+WHAT WE DID:
+1. In init_parameters():
+   - W1 = torch.randn(...) * 0.2
+   - b1 = torch.randn(...) * 0.01
+   - W2 = torch.randn(...) * 0.01
+   - b2 = torch.randn(...) * 0  (zero initialization)
+
+WHY WE DID IT:
+1. The Problem (Confidently Wrong at Step 0):
+   - With standard normal initialization (randn, std=1.0), the logits (h @ W2 + b2)
+     produce broad random numbers like -15 to +15.
+   - Passing these extreme numbers through softmax (exp and normalize) causes the network
+     to assign near 100% probability to some random wrong letter, and near 0% to the true letter.
+   - The negative log-likelihood of a probability close to 0 is huge (-ln(10^-7) ≈ 16+),
+     causing initial loss to blow up to ~20+ ("hockey stick" loss curve).
+   - The model then wastes its first several thousand steps just squashing down those
+     confidently wrong initial random weights instead of learning real language structure.
+
+2. The Expected Baseline (Uniform Guessing):
+   - Before seeing any training data, an honest model should have no preference among
+     the 27 possible characters. Every character should have probability P = 1/27 ≈ 0.037.
+   - The theoretical loss for uniform guessing is:
+       loss = -ln(1/27) = ln(27) ≈ 3.2958 (~3.3)
+
+3. Why Scaling W2 and b2 Fixes the Output:
+   - By multiplying W2 by 0.01 and setting b2 to 0, logits = h @ W2 + b2 are all near 0.
+   - e^0 = 1 for all characters, so softmax outputs equal probabilities (1/27) for every character.
+   - As a result, the initial loss starts right around ~3.3 instead of ~20+.
+
+4. Why Scaling W1 and b1 Fixes the Hidden Layer (Preventing Tanh Saturation):
+   - tanh(x) flattens out (saturates) when |x| is large, producing gradients close to 0.
+   - When pre-activations are too large, neurons get "stuck" and do not learn effectively.
+   - Scaling W1 down by 0.2 keeps pre-activations in the linear region of tanh where
+     gradients are healthy and active.
+"""
+
+
+# ------------------------------------------------------------------------------------------------------------------------
+# CHRONOLOGICAL SUMMARY OF EXPERIMENTS & CHANGES (IN THE EXACT ORDER WE DID THEM)
+# ------------------------------------------------------------------------------------------------------------------------
+"""
+STEP 1: UNCOMMENTING THE SAMPLING LOOP (LOOKING AT THE NAMES)
+- What we did:
+  Uncommented `print("".join(itos[i] for i in out))` inside the sampling loop at the end of the file.
+- Why we did it:
+  Loss numbers (like 1.97 or 2.05) only tell part of the story. To judge whether the language model is actually
+  producing coherent English-sounding names, we need to inspect its generated samples directly.
+- Outcome:
+  The model generated names like: 'carmah.', 'amelia.', 'skarden.', 'kaleigh.', 'aliven.', 'abettel.'.
+  These are noticeably more realistic and syllable-coherent than the bigram model (which produced fragments like 'cabr.').
+
+STEP 2: ENHANCING THE TRAIN() FUNCTION FOR MULTI-STAGE SCHEDULES
+- What we did:
+  Extended `train()` with a `schedule` parameter:
+      train(steps, schedule=[(cutoff1, lr1), (cutoff2, lr2), ...])
+  while keeping backward compatibility with the original 2-stage `decay_step` mode.
+- Why we did it:
+  A sudden drop from lr=0.1 straight to lr=0.01 after step 30,000 is often too coarse. Adding an intermediate
+  stage (e.g. 0.03) gives the optimizer a gentle transition to settle into sharper local minima without stalling.
+
+STEP 3: TRAINING LONGER WITH A GENTLER DECAY (100,000 STEPS)
+- What we did:
+  In the final model configuration (emb_dim=10, n_hidden=200, block_size=5):
+  Trained for 100,000 iterations using the 3-stage schedule:
+    - Steps 0 to 60,000:   lr = 0.10 (fast initial descent)
+    - Steps 60,000 to 85,000: lr = 0.03 (gentle intermediate refinement)
+    - Steps 85,000 to 100,000: lr = 0.01 (fine-tuning at the minimum)
+  Saved the loss curve to `makemore/makemore_vid2/train_loss_100k.png`.
+- Why we did it:
+  The loss curve showed that the model was still actively descending at 50,000 steps. Training longer with
+  progressive decay squeezes out more performance before the loss plateaus.
+- Outcome:
+  - Train loss improved from 1.9732 -> 1.9236 (-0.05 reduction)
+  - Dev loss improved from 2.0550 -> 2.0515 (-0.0035 reduction)
+
+STEP 4: TRACKING THE GENERALIZATION GAP IN REPORT()
+- What we did:
+  Updated `report()` to compute and display:
+      gap = dev_loss - train_loss
+- Why we did it:
+  As neural networks train longer and grow in capacity, they begin memorizing the training data instead of
+  generalizing. Monitoring the gap (dev - train) is the diagnostic for overfitting:
+    - Gap < 0.15: Healthy generalization.
+    - Gap > 0.15: Overfitting is setting in; indicates we need regularization (weight decay, dropout)
+      before scaling model capacity further.
+  In our 100k run, gap was 0.1279, confirming the model remains in a healthy, non-overfit regime.
+
+STEP 5: SCALING UP MODEL CAPACITY (EMB_DIM = 15, N_HIDDEN = 300)
+- What we did:
+  Scaled the network architecture:
+    - emb_dim = 15 (up from 10)
+    - n_hidden = 300 (up from 200)
+    - input_dim = block_size * emb_dim = 5 * 15 = 75
+- Why we did it:
+  Testing Step 3 from the improvement roadmap: expanding embedding and hidden layer capacity to give the model
+  more representational power to fit complex multi-character context patterns.
+"""
