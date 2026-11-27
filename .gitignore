@@ -5,3 +5,7 @@ bigram_plot.png
 graph.svg
 plot.png
 graph
+reference_network.png
+lr_search.png
+train_loss.png
+embeddings.png

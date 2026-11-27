@@ -60,7 +60,8 @@ row 0: 1/15, 2/10, 3/2,  4/10, 5/10  =  0.07, 0.20, 1.50, 0.40, 0.50   sums to 2
 row 1: 2/15, 2/10, 2/2,  2/10, 2/10  =  0.13, 0.20, 1.00, 0.20, 0.20   sums to 1.73 ✗
 ```
 
-The rows don't sum to 1, and some values are even above 1, which can't be probabilities. PyTorch gives no error, so you wouldn't notice unless you check.
+The rows don't sum to 1, and some values are even above 1, which can't be probabilities.
+PyTorch gives no error, so you wouldn't notice unless you check.
 
 ## In code
 
@@ -80,4 +81,5 @@ print(P.sum(1))                       # tensor([1., 1., 1., 1., 1.])  ✓
 
 ## The one-line takeaway
 
-`keepdim=True` makes the totals a **column**, so each total lines up with its own **row**. Without it, the totals line up with the columns and you divide by the wrong numbers.
+`keepdim=True` makes the totals a **column**, so each total lines up with its own **row**.
+Without it, the totals line up with the columns and you divide by the wrong numbers.
