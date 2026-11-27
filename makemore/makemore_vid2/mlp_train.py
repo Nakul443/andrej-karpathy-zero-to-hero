@@ -16,7 +16,7 @@ plots_dir = Path(__file__).resolve().parent
 #   backward_and_update()  one gradient descent step
 #   train()                many gradient descent steps on random mini-batches (defined in the training section)
 
-torch.manual_seed(42)
+torch.manual_seed(42) # same random mini-batches on every run
 
 # ------------------------------------------------------------------------------------------------------------------------
 # the network
