@@ -10,3 +10,5 @@ lr_search.png
 train_loss.png
 embeddings.png
 train_loss_100k.png
+tanh_histograms.png
+tanh_saturation_map.png

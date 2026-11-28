@@ -66,8 +66,13 @@ def forward(Xb):
     logits = h @ W2 + b2  # (32, 27)  (batch_size, vocab_size)
     return logits
 
-
+'''
+we're basically nudging each parameter a small step
+in the direction that reduces error
+'''
 def backward_and_update(loss, lr):
+    # parameters = [C, W1, b1, W2, b2]
+
     # backward pass
     for p in parameters:
         p.grad = None  # set the gradients to zero
@@ -483,3 +488,9 @@ STEP 5: SCALING UP MODEL CAPACITY (EMB_DIM = 15, N_HIDDEN = 300)
   Testing Step 3 from the improvement roadmap: expanding embedding and hidden layer capacity to give the model
   more representational power to fit complex multi-character context patterns.
 """
+
+#------------------------------------------------------------------------------------------------------------------------------
+
+'''
+
+'''
