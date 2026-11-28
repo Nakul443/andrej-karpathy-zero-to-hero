@@ -326,6 +326,162 @@ save_plots(hpreact, h, "after")
 
 print(f"saturated activations: {sat_before * 100:.1f}% before -> {sat_after * 100:.1f}% after")
 
+
+
+'''
+
+A neuron can get stuck in a state where it gives zero output and gets zero gradient.
+With no gradient, its weights never change, so it never recovers.
+Everything in that block is about how a neuron gets stuck like that.
+
+## Step 1: what ReLU does
+
+ReLU is a gate:
+- If the input is positive, it passes it through: `ReLU(5) = 5`, and the gradient is 1.
+- If the input is negative, it outputs 0: `ReLU(-3) = 0`, and the gradient is **exactly 0**.
+
+
+## Step 2: why a zero gradient is a problem
+
+Weights learn by `weight = weight - lr * gradient`.
+If the gradient is 0, the weight doesn't move.
+A neuron with a zero gradient on every example can't be taught anything.
+
+
+## Step 3: a worked example
+
+Take one neuron with one input: `out = ReLU(w·x + b)`.
+Suppose your real data has `x` values of 1, 2, and 3, and the neuron starts at `w = 1, b = 0`:
+
+```
+x = 1,2,3  →  w·x + b = 1,2,3  →  out = 1,2,3   (gradient 1, it learns)
+```
+
+Now one bad batch gives a huge gradient, and with a high learning rate the update throws `b` to -50:
+        EXPLANATION IN THE NEXT MULTI LINE COMMENT
+
+```
+x = 1,2,3  →  w·x + b = -49,-48,-47  →  out = 0,0,0   (gradient 0)
+```
+
+Every example is now negative, so:
+- the output is 0 for all of them,
+- the gradient is 0 for all of them,
+- the weights get no update,
+- and `b` stays at -50 **forever**.
+
+The neuron would only switch on for `x` bigger than 50, but no real example has an `x` near 50.
+
+
+## Step 4: what "data manifold" means here
+
+It just means **where your real data lives**.
+Here that's `x` between 1 and 3.
+Your data doesn't cover all possible numbers, only a small region.
+
+The neuron was knocked **off the data manifold**:
+its "on" region (`x > 50`) no longer overlaps with where the real data is.
+
+## An analogy
+Think of a student who only learns from the questions the teacher asks them.
+If the teacher never asks them anything again, they never learn anything new, so they can't fix their mistakes.
+A dead neuron is a student who is never called on. That's what "permanent brain damage" means.
+
+## Initialization vs training
+
+A neuron can die in two ways:
+- **At initialization:** the random starting weights already make it negative for every example.
+- **During training:** a huge update, usually from too high a learning rate, pushes it into that state, like the `b = -50` example.
+
+## How tanh differs
+
+tanh doesn't have a hard "0 for negative" rule.
+When saturated, its gradient shrinks smoothly, as in the table I showed earlier.
+I need to correct my wording in the comment, though.
+I wrote that the tanh gradient is "usually not exactly 0", and I just checked that in float32:
+- At input 5, the gradient is about 0.0002 (tiny but nonzero).
+- At input 10 and beyond, it is **exactly 0**.
+
+Your untouched `hpreact` reached values around ±15,
+so some of those tanh units really had a zero gradient on those examples.
+A better version of the last paragraph is:
+
+    ```python
+    # tanh is less abrupt: as the input moves into the flat tail, the gradient shrinks smoothly
+    # (0.07 at input 2, 0.0002 at input 5), so the neuron learns slower and slower
+    # but if the input gets far enough (about 10 or more in float32) the gradient becomes exactly 0,
+    # so a tanh neuron can die too, just more gradually than a ReLU one
+    ```
+
+## Why this matters for your code
+
+This section is a **warning about what can go wrong**.
+Your saturated tanh problem is the milder version of it:
+lots of neurons close to stuck, not many fully dead.
+Reducing the learning rate, scaling the initial weights,
+and (soon) batch norm are all ways to keep neurons in the zone where gradients are alive.
+
+'''
+
+# --------------------------------------------------------------------------------------------------
+# WHY IS 'b' THROWN OFF TO -50 or something
+# --------------------------------------------------------------------------------------------------
+
+'''
+The update rule is:
+
+```
+b = b - lr * gradient
+```
+
+The size of the jump in `b` is `lr * gradient`, so a big learning rate makes a big jump.
+
+## With numbers
+
+Say that on one step the gradient for `b` is +0.5.
+A positive gradient means "raising b raises the loss", so the update lowers `b`.
+
+| learning rate      |     change in b     |   new b |
+| 0.1 (normal)       |    0.1 * 0.5 = 0.05 |   -0.05 |
+| 100 (far too high) |    100 * 0.5 = 50   | **-50** |
+
+
+With a sensible learning rate, `b` barely moves, and the neuron stays near the data.
+With a huge one, the same gradient throws `b` far away in a single step.
+
+## A huge gradient does the same thing
+
+Even with a normal learning rate, one unusual batch can produce a very large gradient:
+```
+lr = 0.1,  gradient = 500   →   change = 0.1 * 500 = 50
+```
+
+So the jump depends on the product of the learning rate and the gradient, and either one can be the cause.
+
+
+## Why it happens: overshooting
+
+The gradient only tells you which direction to move, based on the current spot.
+It says nothing about how far it is safe to go.
+A big step overshoots past the good region, into a place where `w·x + b` is negative for every example.
+A ReLU neuron that lands there is dead, as in the earlier example.
+
+## Two notes
+
+- **-50 was a made-up number** to make the idea obvious.
+    Real neurons can die from much smaller shifts.
+    Anything that makes `w·x + b` negative for all examples is enough.
+
+- **This isn't a danger in your current model.**
+    You use tanh, and your learning rate of 0.1 is in the safe range.
+    The learning rate search showed this: near 1.0 the loss shot up.
+    That's the same overshooting problem, just spread across the whole network.
+'''
+
+
+# --------------------------------------------------------------------------------------------------
+
+# --------------------------------------------------------------------------------------------------
 '''
 where does 0.2 come from? we picked it by hand
 there is a principled way (Kaiming init): weights = randn * gain / sqrt(fan_in)
