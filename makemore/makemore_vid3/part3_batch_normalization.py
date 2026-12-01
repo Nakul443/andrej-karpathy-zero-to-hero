@@ -1,0 +1,518 @@
+import random
+from pathlib import Path
+
+import torch
+import torch.nn.functional as F
+
+# --------------------------------------------------------------------------------------------------
+# why batch normalization
+# --------------------------------------------------------------------------------------------------
+
+"""
+all the hassle that we went through with W1 (calculating the gain by hand) matters much less nowadays
+(a careful init still helps, but the network is much less sensitive to it)
+
+instead we use batch normalization
+"""
+
+'''
+usually batch normalization layers come right after multiplications
+for eg: a linear layer or a convolutional layer
+'''
+
+
+"""
+we don't want 'hpreact' to be too big cuz then the tanh graph saturates
+we also don't want them to be too small cuz then the tanh is not really doing anything
+
+we want them to be gaussian: zero mean and 'one' standard deviation
+    at least at initialization
+
+
+what batch normalization does is,
+    if you want the hidden states to be roughly gaussian
+    then why don't you take the states and normalize them to be gaussian
+"""
+
+# --------------------------------------------------------------------------------------------------
+# 1. Load dataset & build vocabulary
+# --------------------------------------------------------------------------------------------------
+
+names_file = Path(__file__).resolve().parent.parent / "names.txt"
+with open(names_file, "r") as f:
+    words = f.read().splitlines()
+
+chars = sorted(list(set("".join(words))))
+stoi = {s: i + 1 for i, s in enumerate(chars)}  # {a: 1, b: 2, ...}
+stoi["."] = 0
+itos = {i: s for s, i in stoi.items()}  # {1: a, 2: b, ...}
+vocab_size = len(itos)  # 27 characters
+
+# --------------------------------------------------------------------------------------------------
+# 2. Build dataset splits (80% train, 10% dev, 10% test)
+# --------------------------------------------------------------------------------------------------
+
+block_size = 3  # context length: how many characters to take to predict the next one
+
+
+def build_dataset(words):
+    X, Y = [], []
+    for w in words:
+        context = [0] * block_size  # start of a name: three '.' characters
+        for ch in w + ".":
+            ix = stoi[ch]  # the character we want to predict
+            X.append(context)
+            Y.append(ix)
+            context = context[1:] + [ix]  # slide the window: drop the oldest, add the new one
+    X = torch.tensor(X)
+    Y = torch.tensor(Y)
+    return X, Y
+
+
+random.seed(42)
+shuffled_words = words.copy()
+random.shuffle(shuffled_words)
+
+n1 = int(0.8 * len(shuffled_words))  # cutoff for 80%
+n2 = int(0.9 * len(shuffled_words))  # cutoff for 90%
+
+Xtr, Ytr = build_dataset(shuffled_words[:n1])
+Xdev, Ydev = build_dataset(shuffled_words[n1:n2])
+Xte, Yte = build_dataset(shuffled_words[n2:])
+
+# --------------------------------------------------------------------------------------------------
+# 3. Model parameters initialization
+# --------------------------------------------------------------------------------------------------
+
+n_embd = 10  # embedding dimensions for each character
+n_hidden = 200  # number of neurons in the hidden layer
+batch_size = 32  # number of examples in one mini-batch
+
+g = torch.Generator().manual_seed(2147483647)  # for reproducibility
+C = torch.randn((vocab_size, n_embd), generator=g) # embeddings
+
+# Kaiming init scale: (5/3) / sqrt(fan_in) for tanh
+W1 = torch.randn((n_embd * block_size, n_hidden), generator=g) * (5 / 3) / ((n_embd * block_size) ** 0.5)
+b1 = torch.randn(n_hidden, generator=g) * 0.01
+
+# Output layer: scaled down so initial logits are near zero
+W2 = torch.randn((n_hidden, vocab_size), generator=g) * 0.01
+b2 = torch.randn(vocab_size, generator=g) * 0
+
+# (the batch norm parameters bngain and bnbias are created further down, where we explain them,
+#  and the list of all the parameters is built right after that)
+
+# --------------------------------------------------------------------------------------------------
+# EXPLANATION OF STANDARD DEVIATION
+# --------------------------------------------------------------------------------------------------
+
+"""
+Why Standard Deviation Matters for hpreact and tanh
+
+Before torch.tanh(hpreact) runs, hpreact is just a bunch of raw numbers.
+Their spread (standard deviation) decides where tanh operates:
+
+    1. Standard deviation is too big (e.g., 5 or 15):
+        - Lots of numbers in hpreact land way out in the tails (> 3 or < -3).
+        - On tanh, those far-out values flatten near +1 or -1,
+            where the slope (gradient) is nearly 0 — neurons stop learning well ("saturation").
+
+    2. Standard deviation is too small (e.g., 0.01):
+        - Almost every number in hpreact sits right near 0.
+        - On tanh, a tiny region near 0 acts almost like a straight line instead of using its curved non-linear shape.
+
+    3. Standard deviation around 1 (with mean around 0):
+        - Numbers stay in a healthy, active range where tanh bends smoothly and gradients stay alive.
+"""
+
+# --------------------------------------------------------------------------------------------------
+# Normalizing hpreact on one mini-batch
+# --------------------------------------------------------------------------------------------------
+
+"""
+hpreact.mean(0, keepdim=True)
+    finds the center (average) of each of the 200 columns across the 32 batch rows.
+
+hpreact.std(0, keepdim=True)
+    finds how wide the spread is around that center for each of those 200 columns.
+
+Normalizing (subtracting the mean and dividing by the standard deviation—the core idea behind Batch Normalization)
+centers the numbers around 0 with a spread of 1, keeping hpreact well-behaved before tanh.
+"""
+
+# Run one single mini-batch forward pass to inspect hpreact without training
+ix = torch.randint(0, Xtr.shape[0], (batch_size,), generator=g)
+Xb, Yb = Xtr[ix], Ytr[ix]
+emb = C[Xb]
+embcat = emb.view(emb.shape[0], -1)
+hpreact = embcat @ W1 + b1
+
+# print(hpreact.shape)  # [32,200]
+# print(hpreact.mean(0, keepdim=True).shape)  # calculating across the 0th dimension, [1,200]
+
+# calculates how spread out each of the 200 neuron pre-activations is across the 32 examples in your batch
+# print(hpreact.std(0, keepdim=True))
+
+# subtract the mean and divide by the standard deviation (not by the mean!)
+hpreact = (hpreact - hpreact.mean(0, keepdim=True)) / hpreact.std(0, keepdim=True)
+
+"""
+we are basically normalizing the batches (32 examples in this case)
+every single neuron and its firing rate will be exactly unit gaussian on this batch (mean 0, std 1)
+"""
+# print(hpreact.mean(0, keepdim=True)[0, :5])  # the means of the first 5 neurons: about 0
+# print(hpreact.std(0, keepdim=True)[0, :5])  # and their standard deviations: 1
+
+
+# --------------------------------------------------------------------------------------------------
+# The idea of scale and shift
+# --------------------------------------------------------------------------------------------------
+
+"""
+we will be taking the normalized inputs and scaling them by some gain
+and offsetting them by some bias
+"""
+
+"""
+The Gist
+
+Normalizing hpreact by subtracting its mean
+and dividing by its standard deviation forces every neuron
+to have mean 0 and spread (standard deviation) 1, which is great for stability,
+except it could force a neuron to stay centered around 0
+even when that neuron wants to fire strongly or shift its threshold.
+
+Scaling (bngain) and shifting (bnbias)
+give the network back the freedom to choose the best spread and center for each neuron during training,
+while still starting out clean (bngain = 1, bnbias = 0).
+
+---
+
+Every piece explained simply
+
+1. The normalization part ((hpreact - mean) / std):
+    - Centers each neuron's pre-activations around 0 and scales the spread to 1.
+    - That stops wild values from blowing up or flattening tanh right away.
+
+2. Why normalization alone can be too restrictive:
+    - Suppose a neuron needs to be pushed past tanh's middle region
+      (for example, to act more like a sharp switch or fire only when a specific pattern appears).
+    - If you always force mean 0 and spread 1,
+      you take away the network's ability to adjust how "loud" or shifted each neuron's pre-activation is.
+
+3. bngain (the scale / multiplier):
+    - Starts at 1 (torch.ones((1, n_hidden))), so at step 0 it changes nothing.
+    - During training, if a neuron benefits from wider or narrower spread before tanh,
+      bngain can learn to scale it up or down.
+
+4. bnbias (the shift / offset):
+    - Starts at 0 (torch.zeros((1, n_hidden))), so at step 0 it adds nothing.
+    - During training, bnbias can shift the center left or right, doing the job a regular bias would do,
+      while keeping the batch-normalized math clean.
+
+    - (Bonus detail: once you normalize hpreact by subtracting hpreact.mean(0, keepdim=True),
+      any old bias b1 inside embcat @ W1 + b1 gets subtracted right back out!
+      So bnbias takes over as the bias for that layer, and b1 isn't even needed there.
+      Its gradient will be exactly 0, so it just sits there unused.)
+
+---
+
+How it all clicks together
+
+1. (hpreact - hpreact.mean(0, keepdim=True)) / hpreact.std(0, keepdim=True) puts every neuron on a clean,
+   standard scale (mean 0, std 1).
+
+2. Multiplying by bngain and adding bnbias lets the model learn
+   the exact gain and shift each neuron needs as training progresses.
+
+3. Starting with bngain = 1 and bnbias = 0
+   means you begin right at the clean normalized baseline and let gradient descent adjust them if helpful.
+"""
+
+# --------------------------------------------------------------------------------------------------
+# Why normalization alone can be too restrictive
+# --------------------------------------------------------------------------------------------------
+
+'''
+
+### The Gist
+
+**"Loudness" (spread)** is how big or wide a neuron's numbers are before `tanh`.
+**"Shifted" (center)** is which number sits in the middle of those values.
+
+If you **only** normalize (`(x - mean) / std`),
+you **lock** every neuron's center at `0` and its spread at `1`.
+Adding `bngain` and `bnbias` unlocks those dials again so the network can **learn** the exact center and spread each neuron needs.
+
+---
+
+### What "Loud" and "Shifted" Mean in Plain Words
+
+* **Shifted (where the center sits):**
+* Normalizing forces the average of a neuron's pre-activations to be **`0`**.
+* Sometimes a neuron works better when its center is shifted—say above `0`
+    or below `0`—so it reacts differently to positive vs. negative inputs.
+* `bnbias` lets the network **slide that center** left or right during training.
+
+
+* **"Loud" (how big the spread is):**
+* Think of "loud" as **volume / strength** of the pre-activation numbers before `tanh`.
+* Normalizing forces the standard deviation (spread) to be **`1`**.
+* A small spread (`bngain < 1`) keeps numbers near `0`, where `tanh` acts gentle and almost linear.
+    A larger spread (`bngain > 1`) pushes numbers further out on the `tanh` curve so the neuron reacts more strongly.
+* `bngain` lets the network **turn that volume up or down** during training.
+
+
+
+---
+
+### Why Locking Them Alone Can Be a Problem
+
+1. Suppose you normalize `hpreact` and **stop there** (no `bngain`, no `bnbias`).
+2. Every neuron is forced to have **mean `0**` and **standard deviation `1**` on every single batch.
+3. Even if a neuron would get lower loss by having a wider spread or a shifted center,
+    it **cannot** change its mean away from `0` or its std away from `1` through normalization.
+4. Adding `bngain` (starts at `1`) and `bnbias` (starts at `0`) gives you **both**:
+    * A clean, safe starting point at step `0`.
+    * Full freedom for gradient descent to adjust the scale (`bngain`) and shift (`bnbias`) as training goes on.
+
+
+
+---
+
+### How It All Clicks Together
+
+1. Subtracting the mean and dividing by the standard deviation puts every neuron on a **standard scale** (mean `0`, std `1`).
+2. Multiplying by `bngain` lets the network **adjust how wide/strong ("loud")** the spread is.
+3. Adding `bnbias` lets the network **adjust where the center sits ("shifted")**.
+
+'''
+
+#batchnorm parameters
+bngain = torch.ones((1, n_hidden))
+bnbias = torch.zeros((1, n_hidden))
+bnmean_running = torch.zeros((1, n_hidden))
+bnstd_running = torch.ones((1, n_hidden))
+
+'''
+During training, your model checks the average (`bnmean_running`) and spread (`bnstd_running`) of each tiny 32-row batch.
+Because 32 examples is small, those numbers jump around from step to step.
+
+`bnmean_running` and `bnstd_running` keep a **smooth running average** of those numbers
+across training so you have steady values ready when testing or predicting on new data.
+
+---
+
+* **`bnmean_running`:** Smooth running average of the batch means (`bnmeani`).
+* **`bnstd_running`:** Smooth running average of the batch standard deviations (`bnstdi`).
+
+* **The `0.999` and `0.001` rule:**
+    Every step keeps `99.9%` of the old running value and mixes in only `0.1%`
+    of the new batch's value—so one weird batch won't ruin the estimate.
+
+* **Why we need them:**
+    When predicting on a single input or checking validation loss,
+    you don't want random batch noise—you use the smooth running values instead.
+'''
+
+# the full batch normalization, applied to the raw pre-activation of the same batch
+# (at the start bngain = 1 and bnbias = 0, so this gives the same numbers as the plain normalization above)
+hpreact = embcat @ W1 + b1
+hpreact = bngain * (hpreact - hpreact.mean(0, keepdim=True)) / hpreact.std(0, keepdim=True) + bnbias
+
+# now that bngain and bnbias exist, build the list of all the parameters
+parameters = [C, W1, b1, W2, b2, bngain, bnbias]
+for p in parameters:
+    p.requires_grad = True
+
+# --------------------------------------------------------------------------------------------------
+# 4. Training loop (with batch normalization)
+# --------------------------------------------------------------------------------------------------
+
+# same optimization as last time
+max_steps = 200000
+lossi = [] # lossi stores the base-10 logarithm of the cross-entropy loss
+
+train_model = False  # set to True to train (200,000 steps, takes a few minutes)
+
+if train_model:
+    for i in range(max_steps):
+        # minibatch construct
+        ix = torch.randint(0, Xtr.shape[0], (batch_size,), generator=g)
+        Xb, Yb = Xtr[ix], Ytr[ix]  # batch X,Y
+
+        # forward pass
+        emb = C[Xb]  # embed the characters into vectors
+        embcat = emb.view(emb.shape[0], -1)  # concatenate the vectors
+
+        # linear layer
+        hpreact = embcat @ W1 # + b1  # hidden layer pre-activation
+
+        # batch normalization (normalize, then scale and shift) layer
+        # hpreact = bngain * (hpreact - hpreact.mean(0, keepdim=True)) / hpreact.std(0, keepdim=True) + bnbias
+        bnmeani = hpreact.mean(0, keepdim=True) # current mini-batch mean
+        bnstdi = hpreact.std(0, keepdim=True) # current mini-batch standard deviation
+        hpreact = bngain * (hpreact - bnmeani) / bnstdi + bnbias
+        with torch.no_grad():
+            bnmean_running = 0.999 * bnmean_running + 0.001 * bnmeani
+            bnstd_running = 0.999 * bnstd_running + 0.001 * bnstdi
+
+
+        # non-linearity
+        h = torch.tanh(hpreact)  # hidden layer
+        logits = h @ W2 + b2  # output layer
+        loss = F.cross_entropy(logits, Yb)  # loss function
+
+        # backward pass
+        for p in parameters:
+            p.grad = None
+        loss.backward()
+
+        # update
+        lr = 0.1 if i < 100000 else 0.01  # step learning rate decay
+        for p in parameters:
+            p.data += -lr * p.grad
+
+        # track stats
+        if i % 10000 == 0:  # print every once in a while
+            print(f"{i:7d}/{max_steps:7d}: {loss.item():.4f}")
+        lossi.append(loss.log10().item())
+
+# --------------------------------------------------------------------------------------------------
+# 5. Evaluation: loss on train and dev splits
+# --------------------------------------------------------------------------------------------------
+
+# NOTE: this function does not apply batch normalization yet,
+# so its numbers are not valid for the batch-normalized model above.
+# (at evaluation time there is no batch to take the mean and std from,
+#  so the next step in the lecture is to calibrate them on the training set)
+
+
+@torch.no_grad()  # disables gradient tracking for evaluation
+def split_loss(split):
+    x, y = {
+        "train": (Xtr, Ytr),
+        "val": (Xdev, Ydev),
+        "test": (Xte, Yte),
+    }[split]
+    emb = C[x]  # (N, block_size, n_embd)
+    embcat = emb.view(emb.shape[0], -1)  # concat into (N, block_size * n_embd)
+    hpreact = embcat @ W1 # + b1
+    hpreact = bngain * (hpreact - bnmean_running) / (bnstd_running + 1e-5) + bnbias
+    h = torch.tanh(hpreact)  # (N, n_hidden)
+    logits = h @ W2 + b2  # (N, vocab_size)
+    loss = F.cross_entropy(logits, y)
+    # print(split, f"{loss.item():.4f}")
+
+
+# split_loss('train')
+# split_loss('val')
+
+
+#---------------------------------------------------------------------------------------------------------------------
+
+'''
+there's not much improvement due to batch normalization
+because we're dealing with a very simple neural net that has just a single hidden layer
+
+once we have a much deeper neural network that has lots of different types of operations
+
+it's customary to take these linear layer or convolutional layer
+and append a batch normalization layer right after it
+to control the scale of these activations at every point in the neural net
+so we'd be adding these batch normalization layers throughout the neural net
+and this controls the scale of these activations throughout the neural net
+it doesn't require us to do perfect mathematics and care about the activation distributions
+and it significantly stabilizes the training and that's why these layers are quite popular
+
+
+stability with batch normalization actually comes at a terrible cost
+if you see that we have a single example feeding into a neural net
+and then we calculate its activations and its logits
+and this is a deterministic sort of process so you arrive at some logits for this example
+and then because of efficiency of training we suddenly start using batches of examples
+and those batches of examples were processed independently
+but now suddenly in batch normalization because of the normalization through the batch
+we are coupling these examples mathematically and in the forward pass and the backwarad pass of a neural net
+
+so the hpreact for any one input example are not just a function of that example and its input
+but they're also a function of all the other examples that happen to come for a ride in that batch
+
+so overall you'll get a jitter (why?)
+
+but this actually turns out to be a good side effect for the neural network
+this is a regularizer
+
+'''
+
+#-----------------------------------------------------------------------------------------------------------------------------------
+# calibrate the batch norm statistics at the end of training
+
+with torch.no_grad():
+    # pass the training set through
+    emb = C[Xtr]
+    embcat = emb.view(emb.shape[0], -1)
+    hpreact = embcat @ W1 + b1
+    # measure the mean/std over the entire training set
+    bnmean = hpreact.mean(0, keepdim=True)
+    bnstd = hpreact.std(0, keepdim=True)
+
+'''
+after this somehow we will get bnmean and bnstd
+and use those values permanently in
+
+
+hpreact = bngain * (hpreact - bnmean) / bnstd + bnbias
+
+'''
+
+#--------------------------------------------------------------------------------------------
+
+'''
+we can also calculate bnmean and bnstd in a running manner
+
+bnmean_running = torch.zeros((1, n_hidden))
+bnstd_running = torch.ones((1, n_hidden))
+
+bnmeani = hpreact.mean(0, keepdim=True)
+bnstdi = hpreact.std(0, keepdim=True)
+hpreact = bngain * (hpreact - bnmeani) / bnstdi + bnbias
+
+
+with torch.no_grad():
+    bnmean_running = 0.999 * bnmean_running + 0.001 * bnmeani
+    bnstd_runnig = 0.999 * bnstd_running + 0.001 * bnstdi
+'''
+
+'''
+this way we won't need the previous section of the code
+as we will reduce one extra step
+
+bnmean and bnmean_running will come out to be very similar
+bnstd and bstd_running will come out to be very similar
+
+
+therefore,
+hpreact = bngain * (hpreact - bnmean_running) / bnstd_running + bnbias
+
+'''
+
+#----------------------------------------------------------------------------------------------------------
+
+'''
+in the research paper there is also an epsilon added to the variance in the denominator
+that is just in case the variance goes zero, we will at least have a small value to avoid any issues
+'''
+
+
+#---------------------------------------------------------------------------------------------------------------
+
+'''
+the original biases b1, are now being useless
+cuz the new bnmeani and bnstdi are now present
+so whatever b1 bias we add
+will anyway be subtracted in bnmeani:
+    hpreact = bngain * (hpreact - bnmeani) / bnstdi + bnbias
+
+instead, bnbias takes over
+'''

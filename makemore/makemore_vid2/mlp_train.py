@@ -188,10 +188,65 @@ and then at the end you do a learning rate decay:
     (a smaller learning rate fine-tunes the weights more gently)
     and then you get a trained network
 
+    
+
 
 data split: training split, dev/validation split, test split (80% / 10% / 10%, built in mlp_data.py)
     train (80%) updates the parameters, dev (10%) tunes hyperparameters, test (10%) is only for the final evaluation
 """
+
+
+# ------------------------------------------------------------------------------------------------------------------------
+# why did we decay the learning rate
+# ------------------------------------------------------------------------------------------------------------------------
+
+'''
+
+Because a learning rate that is good at the start is too big at the end.
+
+## Early in training
+
+The weights are far from a good solution, so you want **big steps** to get down quickly.
+A learning rate of 0.1 does that, which is why the learning rate search picked it.
+
+## Late in training
+
+You are near a good spot, and a big step now **overshoots** it.
+Think of parking a car: you drive fast toward the spot, then slow down to ease into it.
+
+On top of that, each step uses a small random mini-batch of examples.
+The gradient from one mini-batch is a noisy guess of the true direction.
+With a big learning rate, every noisy guess shoves the weights around,
+so they keep jittering around the best spot instead of settling in it.
+
+```
+lr = 0.1   →  big, noisy steps    →  weights bounce around the bottom
+lr = 0.01  →  10x smaller steps   →  the jitter shrinks, weights settle closer to the bottom
+```
+
+## What it looks like
+
+In your loss plot, the curve is jagged,
+and at the step where the learning rate drops (for example step 10000 or 60000 in your runs)
+the loss makes a small downward jump and the noise shrinks.
+
+## How we did it
+
+In `train()`, the rate is `lr_high` until `decay_step`, then 10x smaller (`lr_low`).
+Your later 3-stage version steps down more gently: 0.1, then 0.03, then 0.01.
+A smaller drop at a time gives the weights a smoother landing.
+
+## The workflow from your notes
+
+1. Find a decent learning rate (the search plot).
+2. Train for a while at that rate.
+3. At the end, decay it by 10x and run a few more steps.
+
+The decay mainly fine-tunes the model at the end. The big early steps do most of the learning.
+
+'''
+
+
 
 
 # ------------------------------------------------------------------------------------------------------------------------
