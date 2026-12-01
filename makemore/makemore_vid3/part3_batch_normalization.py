@@ -15,10 +15,10 @@ all the hassle that we went through with W1 (calculating the gain by hand) matte
 instead we use batch normalization
 """
 
-'''
+"""
 usually batch normalization layers come right after multiplications
 for eg: a linear layer or a convolutional layer
-'''
+"""
 
 
 """
@@ -63,7 +63,9 @@ def build_dataset(words):
             ix = stoi[ch]  # the character we want to predict
             X.append(context)
             Y.append(ix)
-            context = context[1:] + [ix]  # slide the window: drop the oldest, add the new one
+            context = context[1:] + [
+                ix
+            ]  # slide the window: drop the oldest, add the new one
     X = torch.tensor(X)
     Y = torch.tensor(Y)
     return X, Y
@@ -89,10 +91,14 @@ n_hidden = 200  # number of neurons in the hidden layer
 batch_size = 32  # number of examples in one mini-batch
 
 g = torch.Generator().manual_seed(2147483647)  # for reproducibility
-C = torch.randn((vocab_size, n_embd), generator=g) # embeddings
+C = torch.randn((vocab_size, n_embd), generator=g)  # embeddings
 
 # Kaiming init scale: (5/3) / sqrt(fan_in) for tanh
-W1 = torch.randn((n_embd * block_size, n_hidden), generator=g) * (5 / 3) / ((n_embd * block_size) ** 0.5)
+W1 = (
+    torch.randn((n_embd * block_size, n_hidden), generator=g)
+    * (5 / 3)
+    / ((n_embd * block_size) ** 0.5)
+)
 b1 = torch.randn(n_hidden, generator=g) * 0.01
 
 # Output layer: scaled down so initial logits are near zero
@@ -210,11 +216,6 @@ Every piece explained simply
     - During training, bnbias can shift the center left or right, doing the job a regular bias would do,
       while keeping the batch-normalized math clean.
 
-    - (Bonus detail: once you normalize hpreact by subtracting hpreact.mean(0, keepdim=True),
-      any old bias b1 inside embcat @ W1 + b1 gets subtracted right back out!
-      So bnbias takes over as the bias for that layer, and b1 isn't even needed there.
-      Its gradient will be exactly 0, so it just sits there unused.)
-
 ---
 
 How it all clicks together
@@ -233,7 +234,7 @@ How it all clicks together
 # Why normalization alone can be too restrictive
 # --------------------------------------------------------------------------------------------------
 
-'''
+"""
 
 ### The Gist
 
@@ -276,8 +277,6 @@ Adding `bngain` and `bnbias` unlocks those dials again so the network can **lear
     * A clean, safe starting point at step `0`.
     * Full freedom for gradient descent to adjust the scale (`bngain`) and shift (`bnbias`) as training goes on.
 
-
-
 ---
 
 ### How It All Clicks Together
@@ -286,15 +285,53 @@ Adding `bngain` and `bnbias` unlocks those dials again so the network can **lear
 2. Multiplying by `bngain` lets the network **adjust how wide/strong ("loud")** the spread is.
 3. Adding `bnbias` lets the network **adjust where the center sits ("shifted")**.
 
-'''
+"""
 
-#batchnorm parameters
+# batchnorm learnable parameters (scale and shift)
 bngain = torch.ones((1, n_hidden))
 bnbias = torch.zeros((1, n_hidden))
+
+# the full batch normalization, applied to the raw pre-activation of the same batch
+# (at the start bngain = 1 and bnbias = 0, so this gives the same numbers as the plain normalization above)
+hpreact = embcat @ W1 + b1
+hpreact = (
+    bngain * (hpreact - hpreact.mean(0, keepdim=True)) / hpreact.std(0, keepdim=True)
+    + bnbias
+)
+
+# --------------------------------------------------------------------------------------------------
+# Why the original bias b1 is useless when batch norm is used
+# --------------------------------------------------------------------------------------------------
+
+"""
+the original biases b1, are now being useless
+cuz the new bnmeani and bnstdi are now present
+so whatever b1 bias we add
+will anyway be subtracted in bnmeani:
+    hpreact = bngain * (hpreact - bnmeani) / bnstdi + bnbias
+
+instead, bnbias takes over
+
+Bonus detail: once you normalize hpreact by subtracting hpreact.mean(0, keepdim=True),
+any old bias b1 inside embcat @ W1 + b1 gets subtracted right back out!
+So bnbias takes over as the bias for that layer, and b1 isn't even needed there.
+Its gradient will be exactly 0, so it just sits there unused.
+Therefore we drop b1: hpreact = embcat @ W1
+"""
+
+# build the list of all parameters (b1 is dropped because bnbias handles the shift)
+parameters = [C, W1, W2, b2, bngain, bnbias]
+for p in parameters:
+    p.requires_grad = True
+
+# --------------------------------------------------------------------------------------------------
+# Running buffers for Batch Normalization
+# --------------------------------------------------------------------------------------------------
+
 bnmean_running = torch.zeros((1, n_hidden))
 bnstd_running = torch.ones((1, n_hidden))
 
-'''
+"""
 During training, your model checks the average (`bnmean_running`) and spread (`bnstd_running`) of each tiny 32-row batch.
 Because 32 examples is small, those numbers jump around from step to step.
 
@@ -313,17 +350,7 @@ across training so you have steady values ready when testing or predicting on ne
 * **Why we need them:**
     When predicting on a single input or checking validation loss,
     you don't want random batch noise—you use the smooth running values instead.
-'''
-
-# the full batch normalization, applied to the raw pre-activation of the same batch
-# (at the start bngain = 1 and bnbias = 0, so this gives the same numbers as the plain normalization above)
-hpreact = embcat @ W1 + b1
-hpreact = bngain * (hpreact - hpreact.mean(0, keepdim=True)) / hpreact.std(0, keepdim=True) + bnbias
-
-# now that bngain and bnbias exist, build the list of all the parameters
-parameters = [C, W1, b1, W2, b2, bngain, bnbias]
-for p in parameters:
-    p.requires_grad = True
+"""
 
 # --------------------------------------------------------------------------------------------------
 # 4. Training loop (with batch normalization)
@@ -331,7 +358,7 @@ for p in parameters:
 
 # same optimization as last time
 max_steps = 200000
-lossi = [] # lossi stores the base-10 logarithm of the cross-entropy loss
+lossi = []  # lossi stores the base-10 logarithm of the cross-entropy loss
 
 train_model = False  # set to True to train (200,000 steps, takes a few minutes)
 
@@ -346,17 +373,16 @@ if train_model:
         embcat = emb.view(emb.shape[0], -1)  # concatenate the vectors
 
         # linear layer
-        hpreact = embcat @ W1 # + b1  # hidden layer pre-activation
+        hpreact = embcat @ W1  # + b1  # hidden layer pre-activation
 
         # batch normalization (normalize, then scale and shift) layer
         # hpreact = bngain * (hpreact - hpreact.mean(0, keepdim=True)) / hpreact.std(0, keepdim=True) + bnbias
-        bnmeani = hpreact.mean(0, keepdim=True) # current mini-batch mean
-        bnstdi = hpreact.std(0, keepdim=True) # current mini-batch standard deviation
+        bnmeani = hpreact.mean(0, keepdim=True)  # current mini-batch mean
+        bnstdi = hpreact.std(0, keepdim=True)  # current mini-batch standard deviation
         hpreact = bngain * (hpreact - bnmeani) / bnstdi + bnbias
         with torch.no_grad():
             bnmean_running = 0.999 * bnmean_running + 0.001 * bnmeani
             bnstd_running = 0.999 * bnstd_running + 0.001 * bnstdi
-
 
         # non-linearity
         h = torch.tanh(hpreact)  # hidden layer
@@ -379,13 +405,66 @@ if train_model:
         lossi.append(loss.log10().item())
 
 # --------------------------------------------------------------------------------------------------
-# 5. Evaluation: loss on train and dev splits
+# 5. Evaluation: loss on train and dev splits & how we get bnmean and bnstd
 # --------------------------------------------------------------------------------------------------
 
-# NOTE: this function does not apply batch normalization yet,
-# so its numbers are not valid for the batch-normalized model above.
-# (at evaluation time there is no batch to take the mean and std from,
-#  so the next step in the lecture is to calibrate them on the training set)
+# Approach 1: Calibrate batch norm statistics over the full training set at the end of training
+# (This is how Karpathy first introduced it before moving to running averages)
+
+with torch.no_grad():
+    # pass the training set through
+    emb = C[Xtr]
+    embcat = emb.view(emb.shape[0], -1)
+    hpreact = embcat @ W1
+    # measure the mean/std over the entire training set
+    bnmean = hpreact.mean(0, keepdim=True)
+    bnstd = hpreact.std(0, keepdim=True)
+
+"""
+after this somehow we will get bnmean and bnstd
+and use those values permanently in:
+
+hpreact = bngain * (hpreact - bnmean) / bnstd + bnbias
+"""
+
+# --------------------------------------------------------------------------------------------------
+# Approach 2: Calculating bnmean and bnstd in a running manner (The cleaner approach)
+# --------------------------------------------------------------------------------------------------
+
+"""
+we can also calculate bnmean and bnstd in a running manner (no extra pass over the training set needed!)
+
+bnmean_running = torch.zeros((1, n_hidden))
+bnstd_running = torch.ones((1, n_hidden))
+
+During training, in each step:
+bnmeani = hpreact.mean(0, keepdim=True)
+bnstdi = hpreact.std(0, keepdim=True)
+hpreact = bngain * (hpreact - bnmeani) / bnstdi + bnbias
+
+with torch.no_grad():
+    bnmean_running = 0.999 * bnmean_running + 0.001 * bnmeani
+    bnstd_running = 0.999 * bnstd_running + 0.001 * bnstdi
+
+this way we won't need the previous section of the code
+as we will reduce one extra step
+
+bnmean and bnmean_running will come out to be very similar
+bnstd and bnstd_running will come out to be very similar
+
+therefore, at test/evaluation time:
+hpreact = bngain * (hpreact - bnmean_running) / bnstd_running + bnbias
+"""
+
+# --------------------------------------------------------------------------------------------------
+# Epsilon in the denominator (numerical stability)
+# --------------------------------------------------------------------------------------------------
+
+"""
+in the research paper there is also an epsilon added to the variance in the denominator
+that is just in case the variance goes zero, we will at least have a small value to avoid any issues:
+    hpreact = bngain * (hpreact - bnmean_running) / (bnstd_running + 1e-5) + bnbias
+"""
 
 
 @torch.no_grad()  # disables gradient tracking for evaluation
@@ -397,21 +476,23 @@ def split_loss(split):
     }[split]
     emb = C[x]  # (N, block_size, n_embd)
     embcat = emb.view(emb.shape[0], -1)  # concat into (N, block_size * n_embd)
-    hpreact = embcat @ W1 # + b1
+    hpreact = embcat @ W1
     hpreact = bngain * (hpreact - bnmean_running) / (bnstd_running + 1e-5) + bnbias
     h = torch.tanh(hpreact)  # (N, n_hidden)
     logits = h @ W2 + b2  # (N, vocab_size)
     loss = F.cross_entropy(logits, y)
-    # print(split, f"{loss.item():.4f}")
+    print(split, f"{loss.item():.4f}")
 
 
 # split_loss('train')
 # split_loss('val')
 
 
-#---------------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
+# Why Batch Normalization works & its "terrible cost" (regularization side-effect)
+# --------------------------------------------------------------------------------------------------
 
-'''
+"""
 there's not much improvement due to batch normalization
 because we're dealing with a very simple neural net that has just a single hidden layer
 
@@ -442,77 +523,4 @@ so overall you'll get a jitter (why?)
 
 but this actually turns out to be a good side effect for the neural network
 this is a regularizer
-
-'''
-
-#-----------------------------------------------------------------------------------------------------------------------------------
-# calibrate the batch norm statistics at the end of training
-
-with torch.no_grad():
-    # pass the training set through
-    emb = C[Xtr]
-    embcat = emb.view(emb.shape[0], -1)
-    hpreact = embcat @ W1 + b1
-    # measure the mean/std over the entire training set
-    bnmean = hpreact.mean(0, keepdim=True)
-    bnstd = hpreact.std(0, keepdim=True)
-
-'''
-after this somehow we will get bnmean and bnstd
-and use those values permanently in
-
-
-hpreact = bngain * (hpreact - bnmean) / bnstd + bnbias
-
-'''
-
-#--------------------------------------------------------------------------------------------
-
-'''
-we can also calculate bnmean and bnstd in a running manner
-
-bnmean_running = torch.zeros((1, n_hidden))
-bnstd_running = torch.ones((1, n_hidden))
-
-bnmeani = hpreact.mean(0, keepdim=True)
-bnstdi = hpreact.std(0, keepdim=True)
-hpreact = bngain * (hpreact - bnmeani) / bnstdi + bnbias
-
-
-with torch.no_grad():
-    bnmean_running = 0.999 * bnmean_running + 0.001 * bnmeani
-    bnstd_runnig = 0.999 * bnstd_running + 0.001 * bnstdi
-'''
-
-'''
-this way we won't need the previous section of the code
-as we will reduce one extra step
-
-bnmean and bnmean_running will come out to be very similar
-bnstd and bstd_running will come out to be very similar
-
-
-therefore,
-hpreact = bngain * (hpreact - bnmean_running) / bnstd_running + bnbias
-
-'''
-
-#----------------------------------------------------------------------------------------------------------
-
-'''
-in the research paper there is also an epsilon added to the variance in the denominator
-that is just in case the variance goes zero, we will at least have a small value to avoid any issues
-'''
-
-
-#---------------------------------------------------------------------------------------------------------------
-
-'''
-the original biases b1, are now being useless
-cuz the new bnmeani and bnstdi are now present
-so whatever b1 bias we add
-will anyway be subtracted in bnmeani:
-    hpreact = bngain * (hpreact - bnmeani) / bnstdi + bnbias
-
-instead, bnbias takes over
-'''
+"""
