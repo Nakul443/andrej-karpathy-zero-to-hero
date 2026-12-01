@@ -142,8 +142,9 @@ hpreact.mean(0, keepdim=True)
 hpreact.std(0, keepdim=True)
     finds how wide the spread is around that center for each of those 200 columns.
 
-Normalizing (subtracting the mean and dividing by the standard deviation—the core idea behind Batch Normalization)
+Normalizing (subtracting the mean and dividing by the standard deviation — the core idea behind Batch Normalization)
 centers the numbers around 0 with a spread of 1, keeping hpreact well-behaved before tanh.
+
 """
 
 # Run one single mini-batch forward pass to inspect hpreact without training
@@ -408,8 +409,15 @@ if train_model:
 # 5. Evaluation: loss on train and dev splits & how we get bnmean and bnstd
 # --------------------------------------------------------------------------------------------------
 
-# Approach 1: Calibrate batch norm statistics over the full training set at the end of training
-# (This is how Karpathy first introduced it before moving to running averages)
+# --------------------------------------------------------------------------------------------------
+# 5. Evaluation: Getting bnmean and bnstd for inference
+# --------------------------------------------------------------------------------------------------
+
+# Approach 1: Post-training calibration over the entire training set
+# (How Karpathy first introduced it before moving to running averages)
+# At test time, we might only pass a single example (batch size = 1), so we cannot compute a batch mean/std.
+# Solution: Freeze the trained weights, pass the whole training set (Xtr) through once,
+# and calculate the exact fixed mean and std across all 182,000 examples:
 
 with torch.no_grad():
     # pass the training set through
@@ -421,49 +429,29 @@ with torch.no_grad():
     bnstd = hpreact.std(0, keepdim=True)
 
 """
-after this somehow we will get bnmean and bnstd
-and use those values permanently in:
-
+At test time, we would then use these fixed values permanently:
 hpreact = bngain * (hpreact - bnmean) / bnstd + bnbias
 """
 
 # --------------------------------------------------------------------------------------------------
-# Approach 2: Calculating bnmean and bnstd in a running manner (The cleaner approach)
+# Approach 2: Tracking running mean and std during training (The cleaner approach)
 # --------------------------------------------------------------------------------------------------
 
 """
-we can also calculate bnmean and bnstd in a running manner (no extra pass over the training set needed!)
+Instead of doing an extra pass over Xtr after training, we can estimate bnmean and bnstd
+on the fly during the training loop using an Exponential Moving Average (EMA):
 
-bnmean_running = torch.zeros((1, n_hidden))
-bnstd_running = torch.ones((1, n_hidden))
-
-During training, in each step:
-bnmeani = hpreact.mean(0, keepdim=True)
-bnstdi = hpreact.std(0, keepdim=True)
-hpreact = bngain * (hpreact - bnmeani) / bnstdi + bnbias
-
-with torch.no_grad():
     bnmean_running = 0.999 * bnmean_running + 0.001 * bnmeani
-    bnstd_running = 0.999 * bnstd_running + 0.001 * bnstdi
+    bnstd_running  = 0.999 * bnstd_running  + 0.001 * bnstdi
 
-this way we won't need the previous section of the code
-as we will reduce one extra step
-
-bnmean and bnmean_running will come out to be very similar
-bnstd and bnstd_running will come out to be very similar
-
-therefore, at test/evaluation time:
-hpreact = bngain * (hpreact - bnmean_running) / bnstd_running + bnbias
-"""
-
-# --------------------------------------------------------------------------------------------------
-# Epsilon in the denominator (numerical stability)
-# --------------------------------------------------------------------------------------------------
-
-"""
-in the research paper there is also an epsilon added to the variance in the denominator
-that is just in case the variance goes zero, we will at least have a small value to avoid any issues:
+- Over 200,000 steps, bnmean_running converges to almost the exact same values as the full-dataset bnmean.
+- This eliminates the need for Approach 1 entirely.
+- At test/evaluation time, we use:
     hpreact = bngain * (hpreact - bnmean_running) / (bnstd_running + 1e-5) + bnbias
+
+Why + 1e-5 (epsilon)?
+In the original BatchNorm paper, a tiny constant epsilon (1e-5) is added in the denominator
+to prevent division by zero in case a neuron's standard deviation ever becomes zero.
 """
 
 
@@ -493,34 +481,32 @@ def split_loss(split):
 # --------------------------------------------------------------------------------------------------
 
 """
-there's not much improvement due to batch normalization
-because we're dealing with a very simple neural net that has just a single hidden layer
+1. Where BatchNorm really shines:
+   In our shallow 1-hidden-layer network, manual Kaiming init was already good enough, so BatchNorm
+   doesn't drop loss dramatically. But in deep networks (10, 50, 100 layers), activations easily
+   explode or vanish across layers. Placing BatchNorm after linear/conv layers keeps activation
+   distributions stable throughout deep models without requiring delicate manual weight tuning.
 
-once we have a much deeper neural network that has lots of different types of operations
+2. The "coupling" of examples in a batch:
+   In a normal layer, example x1 is processed completely independently of example x2.
+   With BatchNorm, every example in a mini-batch is normalized using that batch's mean and std.
+   This means the hidden state for example x1 is no longer a function of x1 alone—it is mathematically
+   coupled to the other 31 random examples that happened to be in the same batch!
 
-it's customary to take these linear layer or convolutional layer
-and append a batch normalization layer right after it
-to control the scale of these activations at every point in the neural net
-so we'd be adding these batch normalization layers throughout the neural net
-and this controls the scale of these activations throughout the neural net
-it doesn't require us to do perfect mathematics and care about the activation distributions
-and it significantly stabilizes the training and that's why these layers are quite popular
+3. Why this creates "jitter" (noise):
+   Because mini-batches are sampled randomly on every iteration, example x1 is grouped with a different
+   set of 31 examples every time it is seen. The fluctuating batch statistics wiggle (jitter) x1's
+   activations randomly up and down throughout training.
 
+4. The accidental benefit (Regularization):
+   This random jitter acts like synthetic noise injected into the network (similar to Dropout).
+   It prevents the network from memorizing exact values or overfitting to specific training examples,
+   forcing it to learn robust features that generalize better to unseen data.
 
-stability with batch normalization actually comes at a terrible cost
-if you see that we have a single example feeding into a neural net
-and then we calculate its activations and its logits
-and this is a deterministic sort of process so you arrive at some logits for this example
-and then because of efficiency of training we suddenly start using batches of examples
-and those batches of examples were processed independently
-but now suddenly in batch normalization because of the normalization through the batch
-we are coupling these examples mathematically and in the forward pass and the backwarad pass of a neural net
-
-so the hpreact for any one input example are not just a function of that example and its input
-but they're also a function of all the other examples that happen to come for a ride in that batch
-
-so overall you'll get a jitter (why?)
-
-but this actually turns out to be a good side effect for the neural network
-this is a regularizer
+5. Why modern models (Transformers/GPT) avoid BatchNorm:
+   Even though the regularization is helpful, the coupling is an architectural headache:
+   - Batch size affects model behavior (small batch = extreme noise, large batch = weak noise).
+   - Evaluating a single sample requires tracking running statistics.
+   Modern architectures prefer LayerNorm or RMSNorm, which normalize across each individual example's
+   features instead of across the batch, avoiding the coupling entirely.
 """
