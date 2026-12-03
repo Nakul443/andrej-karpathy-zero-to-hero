@@ -78,6 +78,9 @@ random.shuffle(shuffled_words)
 n1 = int(0.8 * len(shuffled_words))  # cutoff for 80%
 n2 = int(0.9 * len(shuffled_words))  # cutoff for 90%
 
+# 182625 in this case
+# xtr: torch.Size([total no. of examples created from 80% of names, block_size])
+# ytr: torch.Size([each entry is a single integer representing the true next character that follows 3-character context in xtr[i]])
 Xtr, Ytr = build_dataset(shuffled_words[:n1])
 Xdev, Ydev = build_dataset(shuffled_words[n1:n2])
 Xte, Yte = build_dataset(shuffled_words[n2:])
@@ -365,9 +368,20 @@ train_model = False  # set to True to train (200,000 steps, takes a few minutes)
 
 if train_model:
     for i in range(max_steps):
+
         # minibatch construct
+
+        # ix: it is a 1D tensor of randomly chosen row indices used to grab a mini-batch of examples from the dataset
+        # Xtr.shape[0]: give size of the 0th dimension (the number of rows), 182625 in this case
         ix = torch.randint(0, Xtr.shape[0], (batch_size,), generator=g)
+        # ix.shape: torch.Size([32]), cuz batch_size is 32
+            # each of these 32 numbers is a randomly chosen row index b/w 0 and 182624
+
+        # Xb is input
+        # Yb is the target
         Xb, Yb = Xtr[ix], Ytr[ix]  # batch X,Y
+        # Xb.shape: torch.Size([32, 3]) - 32 examples, each having 3 context characters (integers 0 to 26)
+        # Yb.shape: torch.Size([32]) - 32 target character integers
 
         # forward pass
         emb = C[Xb]  # embed the characters into vectors

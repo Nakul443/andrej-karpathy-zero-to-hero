@@ -12,3 +12,7 @@ embeddings.png
 train_loss_100k.png
 tanh_histograms.png
 tanh_saturation_map.png
+activation_distribution.png
+gradient_distribution.png
+weights_gradient_distribution.png
+update_to_data_ratio.png

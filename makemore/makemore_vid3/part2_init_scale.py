@@ -20,6 +20,14 @@ for tanh the gain is 5/3, and fan_in = 30 here, so the std of the weights would 
 '''
 
 '''
+KAIMING INIT:
+
+Kaiming initialization (also called He initialization)
+sets starting weights for neural network layers so signal variance stays stable
+across deep layers when using ReLU and similar activations
+'''
+
+'''
 terms:
     gaussian (normal distribution): the bell curve, most numbers are near the middle. torch.randn samples from it
     mean: the average. zero mean means the numbers are centered around 0
