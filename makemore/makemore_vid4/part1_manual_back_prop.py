@@ -5,3 +5,364 @@ now we will remove that and add backprop manually on the level of tensors
 this vid4 is only for learning and debugging purposes, nowadays no one calculates this stuff by hand
 you simply use loss.backward()
 '''
+
+import random
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import torch
+import torch.nn.functional as F
+
+# --------------------------------------------------------------------------------------------------
+# 1. Load dataset & build vocabulary
+# --------------------------------------------------------------------------------------------------
+
+names_file = Path(__file__).resolve().parent.parent / "names.txt"
+with open(names_file, "r") as f:
+    words = f.read().splitlines()
+
+chars = sorted(list(set("".join(words))))
+stoi = {s: i + 1 for i, s in enumerate(chars)}  # {a: 1, b: 2, ...}
+stoi["."] = 0
+itos = {i: s for s, i in stoi.items()}  # {1: a, 2: b, ...}
+vocab_size = len(itos)  # 27 characters
+
+# --------------------------------------------------------------------------------------------------
+# 2. Build dataset splits (80% train, 10% dev, 10% test)
+# --------------------------------------------------------------------------------------------------
+
+block_size = 3  # context length: how many characters to take to predict the next one
+
+
+def build_dataset(words):
+    X, Y = [], []
+    for w in words:
+        context = [0] * block_size  # start of a name: three '.' characters
+        for ch in w + ".":
+            ix = stoi[ch]  # the character we want to predict
+            X.append(context)
+            Y.append(ix)
+            context = context[1:] + [
+                ix
+            ]  # slide the window: drop the oldest, add the new one
+    X = torch.tensor(X)
+    Y = torch.tensor(Y)
+    return X, Y
+
+
+random.seed(42)
+shuffled_words = words.copy()
+random.shuffle(shuffled_words)
+
+n1 = int(0.8 * len(shuffled_words))  # cutoff for 80%
+n2 = int(0.9 * len(shuffled_words))  # cutoff for 90%
+
+Xtr, Ytr = build_dataset(shuffled_words[:n1])
+Xdev, Ydev = build_dataset(shuffled_words[n1:n2])
+Xte, Yte = build_dataset(shuffled_words[n2:])
+
+# generator for parameter initialization
+g = torch.Generator().manual_seed(2147483647)  # for reproducibility
+
+
+# --------------------------------------------------------------------------------------------------
+# 3. Defining the parameters
+# --------------------------------------------------------------------------------------------------
+
+n_embd = 10 # the dimensionality of the character embedding vectors
+n_hidden = 64 # the number of neurons in the hidden layer of the MLP
+
+g = torch.Generator().manual_seed(2147483647) # for reproducibility
+C  = torch.randn((vocab_size, n_embd),               generator=g)
+# Layer 1
+W1 = torch.randn((n_embd * block_size, n_hidden), generator=g) * (5/3)/((n_embd * block_size)**0.5)
+b1 = torch.randn(n_hidden,                       generator=g) * 0.1 # using b1 just for fun, it's useless because of
+# Layer 2
+W2 = torch.randn((n_hidden, vocab_size),          generator=g) * 0.1
+b2 = torch.randn(vocab_size,                      generator=g) * 0.1
+# BatchNorm parameters
+bngain = torch.randn((1, n_hidden))*0.1 + 1.0
+bnbias = torch.randn((1, n_hidden))*0.1
+
+# Note: I am initializing many of these parameters in non-standard ways
+# because sometimes initializing with e.g. all zeros could mask an incorrect
+# implementation of the backward pass.
+
+parameters = [C, W1, b1, W2, b2, bngain, bnbias]
+# print(sum(p.nelement() for p in parameters)) # number of parameters in total
+for p in parameters:
+    p.requires_grad = True
+
+# --------------------------------------------------------------------------------------------------
+# creating a minibatch
+# --------------------------------------------------------------------------------------------------
+
+
+batch_size = 32
+n = batch_size # a shorter variable also, for convenience
+# construct a minibatch
+# print(Xtr.shape) # output: torch.Size([182625, 3])
+# print(Xtr.shape[0]) # output: 182625
+# print(Xtr[0].shape) # output: torch.Size([3])
+ix = torch.randint(0, Xtr.shape[0], (batch_size,), generator=g)
+Xb, Yb = Xtr[ix], Ytr[ix] # batch X,Y
+# Yb is an array with all the correct answers for that particular index
+
+
+# --------------------------------------------------------------------------------------------------
+# forward pass, "chunkated" into smaller steps that are possible to backward one at a time
+# --------------------------------------------------------------------------------------------------
+
+emb = C[Xb] # embed the characters into vectors
+embcat = emb.view(emb.shape[0], -1) # concatenate the vectors
+
+# Linear layer 1
+hprebn = embcat @ W1 + b1 # hidden layer pre-activation
+
+# BatchNorm layer
+bnmeani = 1/n*hprebn.sum(0, keepdim=True)
+bndiff = hprebn - bnmeani # centers each row around batch mean
+bndiff2 = bndiff**2 # squares each difference
+bnvar = 1/(n-1)*(bndiff2).sum(0, keepdim=True) # note: Bessel's correction (dividing by n-1, not n)
+bnvar_inv = (bnvar + 1e-5)**-0.5 # inverse standard deviation
+bnraw = bndiff * bnvar_inv # normalized activations
+hpreact = bngain * bnraw + bnbias # scales by bngain and shifts by bnbias
+
+# Non-Linearity
+h = torch.tanh(hpreact) # hidden layer
+
+# Linear layer 2
+logits = h @ W2 + b2 # output layer
+
+# cross entropy loss (same as F.cross_entropy(logits, Yb))
+logit_maxes = logits.max(1, keepdim=True).values # taking the max from each row
+norm_logits = logits - logit_maxes # subtract max for numerical stability
+counts = norm_logits.exp() # to make the logits positive
+counts_sum = counts.sum(1, keepdim=True)
+counts_sum_inv = counts_sum**-1 # if I use (1.0 / counts_sum) instead then I can't get backprop to be bit exact...
+probs = counts * counts_sum_inv
+logprobs = probs.log()
+print(logprobs.shape) # output: torch.Size([32, 27])
+loss = -logprobs[range(n), Yb].mean()
+# only 32 numbers will participate in the loss calculation
+
+# PyTorch backward pass
+for p in parameters:
+    p.grad = None
+for t in [logprobs, probs, counts, counts_sum, counts_sum_inv, # afaik there is no cleaner way
+          norm_logits, logit_maxes, logits, h, hpreact, bnraw,
+          bnvar_inv, bnvar, bndiff2, bndiff, hprebn, bnmeani,
+          embcat, emb]:
+    t.retain_grad()
+loss.backward()
+
+# --------------------------------------------------------------------------------------------------
+# utility function to compare manual gradients to PyTorch gradients
+# --------------------------------------------------------------------------------------------------
+
+'''
+ex = torch.all(dt == t.grad).item()
+Checks whether every single number in dt and t.grad is bit-for-bit identical.
+    .item() converts the 0D boolean tensor into a standard Python True or False.
+    Getting exact: True means your math and floating-point operation order match PyTorch's graph down to the last bit.
+
+app = torch.allclose(dt, t.grad)
+    Checks whether dt and t.grad are close within floating-point tolerances (by default rtol=1e-05, atol=1e-08 in PyTorch).
+    Useful when tiny rounding differences happen even if the math is right.
+
+maxdiff = (dt - t.grad).abs().max().item()
+    Computes the elementwise difference dt - t.grad, takes the absolute value .abs(),
+        finds the largest single discrepancy .max(), and extracts it as a Python float with .item().
+    Tells you how far off your manual gradient is if exact or approximate is False
+        (for example, 0.0 when exact, or 1e-16 / 1e-7 when very close).
+
+print(f'{s:15s} | exact: {str(ex): 5s} | approximate: {str(app):5s} | maxdiff: {maxdiff}')
+    Formats all three checks into a clean, aligned single-line report for each tensor
+    so you can verify your backprop step by step as you work backward from loss.
+'''
+
+
+def cmp(s, dt, t):
+    ex = torch.all(dt == t.grad).item()
+    app = torch.allclose(dt, t.grad)
+    maxdiff = (dt - t.grad).abs().max().item()
+    print(f'{s:15s} | exact: {str(ex):5s} | approximate: {str(app):5s} | maxdiff: {maxdiff}')
+
+# --------------------------------------------------------------------------------------------------
+# Exercise 1: backprop through the whole thing manually
+# backpropagating through exactly all of the variables
+# as they are defined in the forward pass above, one by one
+# --------------------------------------------------------------------------------------------------
+
+'''
+SMALL HACK:
+
+create a chain from input to output, it'll make visualizing back propagation easily
+
+eg: nor_logits --exp--> counts_sum ---some_operation----> counts_sum_inv ---...... so on
+'''
+
+# will hold the derivative of the loss with respect to all the elements of log probs
+dlogprobs = torch.zeros_like(logprobs) # d(loss) / d(logprobs)
+dlogprobs[range(n), Yb] = -1.0/n
+
+dprobs = 1.0/probs * dlogprobs
+'''
+# dprobs = d(loss) / d(probs) = d(loss) / d(logprobs) x d(logprobs) / d(probs)
+# logprobs = log(probs)
+# d(logprobs) = d(log(probs)) = 1/probs [cuz d(log(x)) = 1/x]
+'''
+
+dcounts_sum_inv = (counts * dprobs).sum(1, keepdim=True)
+'''
+# dcounts_sum_inv = d(loss) / d(counts_sum_inv) = d(loss) / d(logprobs) x d(logprobs) / d(probs) x d(probs) / d(counts_sum_inv)
+# dprobs = d(loss) / d(logprobs) x d(logprobs) / d(probs)
+# d(probs) / d(counts_sum_inv) = d(counts * counts_sum_inv) / d(counts_sum_inv) = counts
+
+# print(counts.shape) # output: torch.Size([32, 27])
+# print(counts_sum_inv.shape) # output: torch.Size([32,1])
+'''
+
+dcounts = counts_sum_inv * dprobs
+'''
+d(loss)/d(counts) = d(loss) / d(logprobs) x d(logprobs) / d(probs) x d(probs) / d(counts)
+                  = dprobs * counts_sum_inv
+'''
+
+dcounts_sum = (-counts_sum**-2) * dcounts_sum_inv
+'''
+d(loss)/d(counts_sum) = d(loss) / d(logprobs) x d(logprobs) / d(probs) x d(probs) / d(counts_sum_inv) x d(counts_sum_inv) / d(counts_sum)
+d(loss) / d(counts_sum_inv) = dcounts_sum_inv x d(counts_sum_inv) / d(counts_sum) = dcounts_sum_inv x (*use derivate knowledge*)
+'''
+
+dcounts += torch.ones_like(counts) * dcounts_sum
+'''
+no idea why?
+print(counts.shape) # output: torch.Size([32, 27])
+print(counts_sum.shape) # output: torch.Size([32, 1])  
+'''
+
+dnorm_logits = counts * dcounts # cuz counts = norm_logits.exp() and derivate of exponential is the exponential
+'''
+d(loss) / d(norm_logits) = d(loss) / d(logprobs) x d(logprobs) / d(probs) x d(probs) / d(counts_sum_inv) x d(counts_sum_inv) / d(counts_sum) x d(counts_sum) / d(norm_logits)
+                         = dcounts x d(counts_sum) / d(norm_logits)
+'''
+
+dlogits = dnorm_logits.clone()
+'''
+why?
+'''
+
+
+dlogit_maxes = (-dnorm_logits).sum(1, keepdim=True)
+'''
+why??
+
+print(norm_logits.shape) # output: torch.Size([32, 27])
+print(logits.shape) # output: torch.Size([32, 27])
+print(logit_maxes.shape) # output: torch.Size([32, 1])
+'''
+
+dlogits += F.one_hot(logits.max(1).indices, num_classes=logits.shape[1]) * dlogit_maxes
+'''
+why??
+
+'''
+
+dh = dlogits @ W2.T
+'''
+why????
+
+print(dlogits.shape) # output: torch.Size([32, 27])
+print(h.shape) # output: torch.Size([32, 62])
+print(W2.shape) # output: torch.Size([64, 27])
+print(b2.shape) # output: torch.Size([27])
+'''
+
+dW2 = h.T @ dlogits
+'''
+why???
+
+print(dlogits.shape) # output: torch.Size([32, 27])
+print(h.shape) # output: torch.Size([32, 62])
+print(W2.shape) # output: torch.Size([64, 27])
+print(b2.shape) # output: torch.Size([27])
+'''
+
+db2 = dlogits.sum(0)
+'''
+why????
+
+print(dlogits.shape) # output: torch.Size([32, 27])
+print(h.shape) # output: torch.Size([32, 62])
+print(W2.shape) # output: torch.Size([64, 27])
+print(b2.shape) # output: torch.Size([27])
+'''
+
+dhpreact = (1.0 - h**2) * dh
+'''
+d(loss) / d(hpreact) = d(h) / d(hpreact) * dh
+'''
+
+dbngain = (dhpreact * bnraw).sum(0, keepdim=True)
+'''
+why sum??
+
+d(loss) / d(bngain) = dhpreact * d(hpreact) / d(bngain)
+
+print(hpreact.shape) # output: torch.Size([32, 64])
+print(bngain.shape) # output: torch.Size([1, 64])
+print(bnraw.shape) # output: torch.Size([32, 64])
+print(bnbias.shape) # output: torch.Size([1, 64])
+'''
+
+dbnraw = bngain * dhpreact
+'''
+d(loss) / d(bngain) = dhpreact * d(hpreact) / d(bnraw)
+
+print(hpreact.shape) # output: torch.Size([32, 64])
+print(bngain.shape) # output: torch.Size([1, 64])
+print(bnraw.shape) # output: torch.Size([32, 64])
+print(bnbias.shape) # output: torch.Size([1, 64])
+'''
+
+dnbias = dhpreact.sum(0, keepdim=True)
+'''
+why???
+
+print(hpreact.shape) # output: torch.Size([32, 64])
+print(bngain.shape) # output: torch.Size([1, 64])
+print(bnraw.shape) # output: torch.Size([32, 64])
+print(bnbias.shape) # output: torch.Size([1, 64])
+'''
+
+'''
+print(hpreact.shape) # output: torch.Size([32, 64])
+print(bngain.shape) # output: torch.Size([1, 64])
+print(bnraw.shape) # output: torch.Size([32, 64])
+print(bnbias.shape) # output: torch.Size([1, 64])
+'''
+
+
+
+cmp('logprobs', dlogprobs, logprobs)
+cmp('probs', dprobs, probs)
+cmp('counts_sum_inv', dcounts_sum_inv, counts_sum_inv)
+cmp('counts_sum', dcounts_sum, counts_sum)
+cmp('norm_logits', dnorm_logits, norm_logits)
+cmp('logit_maxes', dlogit_maxes, logit_maxes)
+cmp('logits', dlogits, logits)
+cmp('h', dh, h)
+cmp('W2', dW2, W2)
+cmp('b2', db2, b2)
+cmp(hpreact, dhpreact, hpreact)
+cmp('bngain', dbngain, bngain)
+cmp('bnbias', dnbias, bnbias)
+# cmp('bnraw', dbnraw, bnraw)
+# cmp('bnvar_inv', dbnvar_inv, bnvar_inv)
+# cmp('bnvar', dbnvar, bnvar)
+# cmp('bndiff2', dbndiff2, bndiff2)
+# cmp('bndiff', dbndiff, bndiff)
+# cmp('bnmeani', dbnmeani, bnmeani)
+# cmp('hprebn', dhprebn, hprebn)
+# cmp('embcat', dembcat, embcat)

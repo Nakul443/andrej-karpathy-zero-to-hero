@@ -1,6 +1,6 @@
 # defining a neuron, a layer of neurons, and an MLP (multi-layer perceptron)
 
-'''
+"""
 The reason behind
 'parameters()' function
 
@@ -18,11 +18,14 @@ Training needs exactly that list, to nudge every weight and bias after `backward
 
 It also means each class stays responsible for its own piece.
 If you later add a new kind of layer, you only write its `parameters()`, and `MLP` keeps working unchanged.
-'''
+"""
 
 import random
 
-from micrograd.part2_defining_data_structures_objects import Value
+try:
+    from part2_defining_data_structures_objects import Value
+except ImportError:
+    from micrograd.part2_defining_data_structures_objects import Value
 
 
 class Neuron:
@@ -84,15 +87,13 @@ class Layer:
     def parameters(self):
         return [p for neuron in self.neurons for p in neuron.parameters()]
 
-    '''
+    """
     params = []
     for neuron in self.neurons:
         ps = neuron.parameters() # neuron.parameters() asks one neuron for its list, like [w1, w2, w3, b].
         params.extend(ps) # adds those items into params one by one (not as a nested list).
     return params
-    '''
-
-
+    """
 
 
 # connects multiple Layer objects in sequence
@@ -142,15 +143,17 @@ class MLP:
 
     def parameters(self):
         return [p for layer in self.layers for p in layer.parameters()]
+
     # Each layer.parameters() returns that layer’s list, and the inner loop adds its items one by one.
     # For MLP(3, [4, 4, 1]), you get one list of 41 items: 16 + 20 + 5
-    '''
+    """
         params = []
         for layer in self.layers:
             for p in layer.parameters():
                 params.append(p)
         return params
-    '''
+    """
+
 
 x = [
     2.0,
@@ -199,11 +202,14 @@ loss = sum of squared errors over all examples
 
 # yout = prediction from the network, ygt = ground truth target (from ys)
 loss = sum(
-    (((yout[0] if isinstance(yout, list) else yout) - ygt) ** 2 for ygt, yout in zip(ys, ypred)),
+    (
+        ((yout[0] if isinstance(yout, list) else yout) - ygt) ** 2
+        for ygt, yout in zip(ys, ypred)
+    ),
     Value(0.0),
 )
 
-'''
+"""
 # loss = sum((yout - ygt) ** 2 for ygt, yout in zip(ys, ypred))
 
 explanation:
@@ -217,7 +223,7 @@ yout - ygt is the error: how far the prediction is from the target.
 ** 2 squares it, so the error is never negative and big mistakes count more.
 
 sum(...) adds the 4 squared errors into one number.
-'''
+"""
 
 print(loss)
 
@@ -239,7 +245,7 @@ print(n.layers[0].neurons[0].w[0].grad)
 
 # -------------------------------------------------------------------------------------------------------------------------------
 
-'''
+"""
 implementing gradient descent:
 
 Think of the loss as a hill, and you want to walk down to the bottom (lowest loss).
@@ -260,7 +266,7 @@ The `0.01` just keeps the step small, so you don't jump past the bottom.
 
 The loop does this for every weight and bias at once.
 
-'''
+"""
 
 # training loop which makes the corrections
 # you run this many times manually you will see the loss go lower and lower
@@ -268,11 +274,10 @@ The loop does this for every weight and bias at once.
 #     p.data += -0.01 * p.grad
 
 
-#------------------------------------------------------------------------------------------------------
+# ------------------------------------------------------------------------------------------------------
 # now we will implement the above correction loop properly
 
 for k in range(20):
-
     # forward pass
     ypred = [n(x) for x in xs]
     loss = Value(0.0)

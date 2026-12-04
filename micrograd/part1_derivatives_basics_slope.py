@@ -56,7 +56,7 @@ c = 10.0
 d = a * b + c
 # print(d) # this is a simple linear combination of the variables a, b, and c
 
-
+#---------------------------------------------------------------------------------------------------------
 # now we'll calculate the derivative of d with respect to a, b, and c using the same method as before
 
 
@@ -71,7 +71,8 @@ a += h
 d2 = (a) * b + c
 
 # print('d1:', d1)
-# print('d2:', d2) # d2 will be slightly lower than d1 because we increased a by a small amount h, which makes the product a*b slightly larger, and thus d2 slightly smaller than d1
+# print('d2:', d2) # d2 will be slightly lower than d1 because we increased 'a' by a small amount 'h',
+#   which makes the product a*b slightly larger, and thus d2 slightly smaller than d1
 # print('slope', (d2 - d1) / h) # this is the derivative of d with respect to a,
 #                             # which tells us how much d changes when we change a by a small amount h
 # # since d2 is smaller than d1, the slope is negative, which means that increasing a decreases d, and vice versa
