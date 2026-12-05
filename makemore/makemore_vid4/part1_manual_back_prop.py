@@ -183,8 +183,8 @@ print(f'{s:15s} | exact: {str(ex): 5s} | approximate: {str(app):5s} | maxdiff: {
 
 
 def cmp(s, dt, t):
-    ex = torch.all(dt == t.grad).item()
-    app = torch.allclose(dt, t.grad)
+    ex = torch.all(dt == t.grad).item() # Bit-for-bit identical (every single bit of the 32-bit float must match)
+    app = torch.allclose(dt, t.grad) # Numerically close within floating-point tolerance (atol=1e-8, rtol=1e-5)
     maxdiff = (dt - t.grad).abs().max().item()
     print(f'{s:15s} | exact: {str(ex):5s} | approximate: {str(app):5s} | maxdiff: {maxdiff}')
 
@@ -199,7 +199,7 @@ SMALL HACK:
 
 create a chain from input to output, it'll make visualizing back propagation easily
 
-eg: nor_logits --exp--> counts_sum ---some_operation----> counts_sum_inv ---...... so on
+eg: nor_logits --(exp)--> counts_sum ---(some_operation)----> counts_sum_inv ---...... so on
 '''
 
 # will hold the derivative of the loss with respect to all the elements of log probs
@@ -237,9 +237,12 @@ d(loss) / d(counts_sum_inv) = dcounts_sum_inv x d(counts_sum_inv) / d(counts_sum
 
 dcounts += torch.ones_like(counts) * dcounts_sum
 '''
-no idea why?
 print(counts.shape) # output: torch.Size([32, 27])
-print(counts_sum.shape) # output: torch.Size([32, 1])  
+print(counts_sum.shape) # output: torch.Size([32, 1])
+
+# according to pytorch broadcasting rules, the result will be [32, 27]
+# we don't really need 'torch.ones_like(counts)'
+# dcounts += dcounts_sum works as well
 '''
 
 dnorm_logits = counts * dcounts # cuz counts = norm_logits.exp() and derivate of exponential is the exponential
@@ -250,7 +253,13 @@ d(loss) / d(norm_logits) = d(loss) / d(logprobs) x d(logprobs) / d(probs) x d(pr
 
 dlogits = dnorm_logits.clone()
 '''
-why?
+norm_logits = logits - logits_maxes
+logits shape: (32, 27)
+logit_maxes shape: (32, 1)
+norm_logits shape: (32, 27)
+
+norm_logits[i, j] = logits[i, j] - logit_maxes[i, 0]. The derivative of x - c with respect to x is 1
+
 '''
 
 
@@ -265,38 +274,65 @@ print(logit_maxes.shape) # output: torch.Size([32, 1])
 
 dlogits += F.one_hot(logits.max(1).indices, num_classes=logits.shape[1]) * dlogit_maxes
 '''
-why??
+
+Without subtracting the max, norm_logits.exp() (counts) can blow up to inf if any logit is large
+(like 100.0, since e^100 overflows float32).
+Subtracting the largest logit in row i makes the biggest value in that row 0.0 (and all others <= 0.0),
+so exp(...) stays safely between 0.0 and 1.0 — while keeping all softmax probabilities 100% unchanged.
+
+
+Forward pass:
+    logit_maxes = logits.max(1, keepdim=True).
+    values picks only the single largest element in each row i (at column index k = logits.max(1).indices[i]).
+
+Shape & math logic:
+    logits.max(1).indices has shape (32,)
+    the winning column index for each of the 32 rows.
+
+F.one_hot(..., num_classes=27) turns those 32 indices into a (32, 27)
+mask of 1s (at the max position in each row) and 0s everywhere else.
+
+dlogit_maxes has shape (32, 1) and broadcasts across the 27 columns,
+so only the winning position in each row gets 1 * dlogit_maxes[i, 0] and all other 26 entries get 0.
 
 '''
 
 dh = dlogits @ W2.T
 '''
-why????
-
 print(dlogits.shape) # output: torch.Size([32, 27])
-print(h.shape) # output: torch.Size([32, 62])
+print(h.shape) # output: torch.Size([32, 64])
 print(W2.shape) # output: torch.Size([64, 27])
 print(b2.shape) # output: torch.Size([27])
+
+don't remember any formulas:
+    just do:
+    logits.shape @ W2.T.shape
+         [32,27] @ [27,64]
+
+resulting shape cuz of matrix multiplication rules: [32,64]
 '''
 
 dW2 = h.T @ dlogits
 '''
-why???
-
 print(dlogits.shape) # output: torch.Size([32, 27])
-print(h.shape) # output: torch.Size([32, 62])
+print(h.shape) # output: torch.Size([32, 64])
 print(W2.shape) # output: torch.Size([64, 27])
 print(b2.shape) # output: torch.Size([27])
+
+don't remember any formulas:
+    just do:
+    h.T.shape @ logits.shape
+     [64, 32] @ [32, 27]
 '''
 
 db2 = dlogits.sum(0)
 '''
-why????
-
 print(dlogits.shape) # output: torch.Size([32, 27])
-print(h.shape) # output: torch.Size([32, 62])
+print(h.shape) # output: torch.Size([32, 64])
 print(W2.shape) # output: torch.Size([64, 27])
 print(b2.shape) # output: torch.Size([27])
+
+
 '''
 
 dhpreact = (1.0 - h**2) * dh
@@ -306,43 +342,41 @@ d(loss) / d(hpreact) = d(h) / d(hpreact) * dh
 
 dbngain = (dhpreact * bnraw).sum(0, keepdim=True)
 '''
-why sum??
+print(bngain.shape) # output: torch.Size([1, 64])
+# dhpreact * bnraw should match the size of dbngain
+
+bngain[0, j] multiplies column j across all 32 rows of bnraw.
+
+Each row gives dhpreact[i, j] * bnraw[i, j].
+.sum(0, keepdim=True) adds all 32 row contributions per column and keeps shape (1, 64), matching bngain.
 
 d(loss) / d(bngain) = dhpreact * d(hpreact) / d(bngain)
 
 print(hpreact.shape) # output: torch.Size([32, 64])
-print(bngain.shape) # output: torch.Size([1, 64])
+
 print(bnraw.shape) # output: torch.Size([32, 64])
-print(bnbias.shape) # output: torch.Size([1, 64])
 '''
 
 dbnraw = bngain * dhpreact
 '''
-d(loss) / d(bngain) = dhpreact * d(hpreact) / d(bnraw)
+print(bnraw.shape) # output: torch.Size([32, 64])
+# bngain * dhpreact should match the size of dbnraw
+
+d(loss) / d(bnraw) = dhpreact * d(hpreact) / d(bnraw)
 
 print(hpreact.shape) # output: torch.Size([32, 64])
 print(bngain.shape) # output: torch.Size([1, 64])
-print(bnraw.shape) # output: torch.Size([32, 64])
-print(bnbias.shape) # output: torch.Size([1, 64])
 '''
 
 dnbias = dhpreact.sum(0, keepdim=True)
 '''
-why???
+print(bnbias.shape) # output: torch.Size([1, 64])
+
 
 print(hpreact.shape) # output: torch.Size([32, 64])
 print(bngain.shape) # output: torch.Size([1, 64])
 print(bnraw.shape) # output: torch.Size([32, 64])
-print(bnbias.shape) # output: torch.Size([1, 64])
 '''
-
-'''
-print(hpreact.shape) # output: torch.Size([32, 64])
-print(bngain.shape) # output: torch.Size([1, 64])
-print(bnraw.shape) # output: torch.Size([32, 64])
-print(bnbias.shape) # output: torch.Size([1, 64])
-'''
-
 
 
 cmp('logprobs', dlogprobs, logprobs)
@@ -355,10 +389,10 @@ cmp('logits', dlogits, logits)
 cmp('h', dh, h)
 cmp('W2', dW2, W2)
 cmp('b2', db2, b2)
-cmp(hpreact, dhpreact, hpreact)
+cmp('hpreact', dhpreact, hpreact)
 cmp('bngain', dbngain, bngain)
 cmp('bnbias', dnbias, bnbias)
-# cmp('bnraw', dbnraw, bnraw)
+cmp('bnraw', dbnraw, bnraw)
 # cmp('bnvar_inv', dbnvar_inv, bnvar_inv)
 # cmp('bnvar', dbnvar, bnvar)
 # cmp('bndiff2', dbndiff2, bndiff2)
