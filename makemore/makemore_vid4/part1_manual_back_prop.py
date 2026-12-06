@@ -447,7 +447,6 @@ Forward pass: bndiff = hprebn - bnmeani
 d(loss) / d(bnmeani) = d(loss) / d(bndiff) * d(bndiff) / d(bnmeani)
                        = dbndiff * (-1) summed over the 32 rows (axis 0)
 
-
 print(bndiff.shape) # output: torch.Size([32, 64])
 print(hprebn.shape) # output: torch.Size([32, 64])
 print(bnmeani.shape) # output: torch.Size([1, 64])
@@ -456,7 +455,9 @@ print(bnmeani.shape) # output: torch.Size([1, 64])
 
 dhprebn += 1.0/n * torch.ones_like(hprebn) * dbnmeani
 '''
-why???
+Forward pass: bnmeani = 1/n * hprebn.sum(0, keepdim=True)
+
+d(loss)/d(hprebn) = dbnmeani * d(bnmeani) / d(hprebn)
 '''
 
 dembcat = dhprebn @ W1.T
@@ -468,12 +469,10 @@ print(embcat.shape) # output: torch.Size([32, 30])
 print(W1.shape) # output: torch.Size([30, 64])
 print(b1.shape) # output: torch.Size([64])
 
-
 don't remember any formulas:
     just do:
         dhprebn @ W1.T
        [32, 64] @ [64, 30]
-
 '''
 
 dW1 = embcat.T @ dhprebn
@@ -494,25 +493,57 @@ don't remember any formulas:
 
 db1 = dhprebn.sum(0)
 '''
-why??
+Forward pass: hprebn = embcat @ W1 + b1
+
+d(loss) / d(b1[j]) = sum_over_i( d(loss) / d(hprebn[i, j]) * d(hprebn[i, j]) / d(b1[j]) )
+                   = sum_over_i( dhprebn[i, j] * 1 )
+                   = dhprebn.sum(0)
+
+dhprebn shape: (32, 64)
+b1 shape: (64,)
 
 '''
 
 demb = dembcat.view(emb.shape)
 '''
-why????
+Forward pass: embcat = emb.view(emb.shape[0], -1)
+
+emb shape: (32, 3, 10) (32 examples, 3 characters, 10 embedding dims)
+embcat shape: (32, 30) (3 x 10 flattened into 30)
+
+Math & shape logic:
+    .view(...) just reshapes the numbers without changing their values or math.
+    In backprop, dembcat ((32, 30)) has the exact same elements in the same order — we just
+    .view(emb.shape) back into (32, 3, 10) to match emb.
+
 print(embcat.shape) # output: torch.Size([32, 30])
+print(demb.shape) # output: torch.Size([32, 3, 10])
 print(emb.shape) # output: torch.Size([32, 3, 10])
 '''
 
-dC = torch.zeros_like(C)
-for k in range(Xb.shape[0]):
+
+dC = torch.zeros_like(C) # start with shape [27, 10] of all 0.0s
+# k loops over the 32 rows of Xb
+for k in range(Xb.shape[0]): # k = 0, 1, ..., 31 (which example in the batch?)
+    # j loops over the 3 columns of Xb (the 3 context characters).
     for j in range(Xb.shape[1]):
-        ix = Xb[k,j]
-        dC[ix] += demb[k,j]
+        ix = Xb[k,j] # checks which character (0 to 26) was sitting at (k, j)
+        dC[ix] += demb[k,j] # takes the 10-number gradient vector demb[k, j] (shape [10,]) and adds it into row ix of dC (shape [10,])
 
 '''
-why???
+Forward pass: emb = C[Xb]
+
+C shape: (27, 10) (27 characters in vocabulary, 10-dim embedding each)
+Xb shape: (32, 3) (32 examples, each with 3 character indices)
+emb shape: (32, 3, 10)
+
+Math & shape logic: C[Xb] indexes into C to copy rows into emb.
+A single character index ix = Xb[k, j] can appear multiple times across the 32 x 3 batch
+    (for example, 0 for '.' shows up repeatedly at the start of names).
+Every time ix is selected at (k, j), emb[k, j] gets a piece of gradient demb[k, j].
+So dC starts as all zeros ((27, 10)), loops over every example k and position j,
+    looks up ix = Xb[k, j], and adds (+=) demb[k, j] into dC[ix] so repeated characters
+    accumulate all their gradients instead of overwriting each other.
 
 print(emb.shape) # output : torch.Size([32, 3, 10]) # 32 examples, each with 3 characters and 10 dimensional embeddings
 print(C.shape) # output: torch.Size([27,10])
