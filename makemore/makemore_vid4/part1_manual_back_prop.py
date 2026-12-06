@@ -120,6 +120,9 @@ embcat = emb.view(emb.shape[0], -1) # concatenate the vectors
 hprebn = embcat @ W1 + b1 # hidden layer pre-activation
 
 # BatchNorm layer
+'''
+NOTE: look at batchnorm_layer.png image to understand the variables below
+'''
 bnmeani = 1/n*hprebn.sum(0, keepdim=True)
 bndiff = hprebn - bnmeani # centers each row around batch mean
 bndiff2 = bndiff**2 # squares each difference
@@ -368,8 +371,10 @@ print(hpreact.shape) # output: torch.Size([32, 64])
 print(bngain.shape) # output: torch.Size([1, 64])
 '''
 
-dnbias = dhpreact.sum(0, keepdim=True)
+dbnbias = dhpreact.sum(0, keepdim=True)
 '''
+d(loss)/d(bnbias) = dhpreact * d(hpreact)/d(bnbias)
+
 print(bnbias.shape) # output: torch.Size([1, 64])
 
 
@@ -377,6 +382,152 @@ print(hpreact.shape) # output: torch.Size([32, 64])
 print(bngain.shape) # output: torch.Size([1, 64])
 print(bnraw.shape) # output: torch.Size([32, 64])
 '''
+
+dbndiff = dbnraw * bnvar_inv
+'''
+d(loss)/d(bndiff) = dbnraw * d(bnraw)/d(bndiff)
+
+print(bngain.shape) # output: torch.Size([1, 64])
+print(bnraw.shape) # output: torch.Size([32, 64])
+print(bnvar_inv.shape) # output: torch.Size([1,64])
+'''
+
+dbnvar_inv = (dbnraw * bndiff).sum(0, keepdim=True)
+'''
+d(loss)/d(bndiff) = dbnraw * d(bnraw)/d(bnvar_inv)
+
+print(bngain.shape) # output: torch.Size([1, 64])
+print(bnraw.shape) # output: torch.Size([32, 64])
+print(bnvar_inv.shape) # output: torch.Size([1,64])
+'''
+
+dbnvar = dbnvar_inv * (-0.5*(bnvar + 1e-5)**-1.5)
+
+dbndiff2 = dbnvar * (1.0/(n-1))*torch.ones_like(bndiff2)
+'''
+d(loss) / d(bndiff2) = d(loss) / d(bnvar) * d(bnvar) / d(bndiff2)
+                      = dbnvar * (1 / (n - 1))
+
+dbndiff2 = dbnvar * (1.0 / (n - 1)) does the exact same thing as torch.ones_like
+
+                      
+Forward pass: bnvar = 1/(n-1) * (bndiff2).sum(0, keepdim=True)
+bndiff2 has shape (32, 64)
+bnvar has shape (1, 64). 
+
+Math & shape logic:
+    Each of the 32 rows in column j is multiplied by 1 / (n - 1) and summed into bnvar[0, j].
+    So each element of bndiff2 receives dbnvar * (1.0 / (n - 1)).
+
+Note: torch.ones_like(bndiff2) is just an explicit visual helper—dbnvar * (1.0 / (n - 1))
+    broadcasts (1, 64) to (32, 64) automatically.
+
+print(bnvar.shape) # output: torch.Size([1,64])
+print(bndiff2.shape) # output: torch.Size([32,64])
+'''
+
+dbndiff += dbndiff2 * (2*bndiff)
+
+dhprebn = dbndiff.clone()
+'''
+Forward pass: bndiff = hprebn - bnmeani
+
+
+d(loss)/d(hprebn) = dbndiff * d(bndiff)/d(hprebn) = 1 * dbndiff
+
+print(bndiff.shape) # output: torch.Size([32, 64])
+print(hprebn.shape) # output: torch.Size([32, 64])
+print(bnmeani.shape) # output: torch.Size([1, 64])
+'''
+
+dbnmeani = (dbndiff * -torch.ones_like(bndiff)).sum(0)
+'''
+Forward pass: bndiff = hprebn - bnmeani
+
+d(loss) / d(bnmeani) = d(loss) / d(bndiff) * d(bndiff) / d(bnmeani)
+                       = dbndiff * (-1) summed over the 32 rows (axis 0)
+
+
+print(bndiff.shape) # output: torch.Size([32, 64])
+print(hprebn.shape) # output: torch.Size([32, 64])
+print(bnmeani.shape) # output: torch.Size([1, 64])
+'''
+
+
+dhprebn += 1.0/n * torch.ones_like(hprebn) * dbnmeani
+'''
+why???
+'''
+
+dembcat = dhprebn @ W1.T
+'''
+matrix multiplication
+
+print(hprebn.shape) # output: torch.Size([32, 64])
+print(embcat.shape) # output: torch.Size([32, 30])
+print(W1.shape) # output: torch.Size([30, 64])
+print(b1.shape) # output: torch.Size([64])
+
+
+don't remember any formulas:
+    just do:
+        dhprebn @ W1.T
+       [32, 64] @ [64, 30]
+
+'''
+
+dW1 = embcat.T @ dhprebn
+'''
+matrix multiplication
+
+print(hprebn.shape) # output: torch.Size([32, 64])
+print(embcat.shape) # output: torch.Size([32, 30])
+print(W1.shape) # output: torch.Size([30, 64])
+print(b1.shape) # output: torch.Size([64])
+
+don't remember any formulas:
+    just do:
+        embcat.T @ dhprebn
+        [30, 32] @ [32, 64]
+
+'''
+
+db1 = dhprebn.sum(0)
+'''
+why??
+
+'''
+
+demb = dembcat.view(emb.shape)
+'''
+why????
+print(embcat.shape) # output: torch.Size([32, 30])
+print(emb.shape) # output: torch.Size([32, 3, 10])
+'''
+
+dC = torch.zeros_like(C)
+for k in range(Xb.shape[0]):
+    for j in range(Xb.shape[1]):
+        ix = Xb[k,j]
+        dC[ix] += demb[k,j]
+
+'''
+why???
+
+print(emb.shape) # output : torch.Size([32, 3, 10]) # 32 examples, each with 3 characters and 10 dimensional embeddings
+print(C.shape) # output: torch.Size([27,10])
+print(Xb.shape) # output: torch.Size([32, 3])
+
+print(Xb[:5])
+# output:
+tensor([[1, 1, 4],
+        [18, 14, 1],
+        [11, 5, 9],
+        [0, 0, 1],
+        [12, 15, 14]])
+'''
+
+
 
 
 cmp('logprobs', dlogprobs, logprobs)
@@ -391,12 +542,16 @@ cmp('W2', dW2, W2)
 cmp('b2', db2, b2)
 cmp('hpreact', dhpreact, hpreact)
 cmp('bngain', dbngain, bngain)
-cmp('bnbias', dnbias, bnbias)
+cmp('bnbias', dbnbias, bnbias)
 cmp('bnraw', dbnraw, bnraw)
-# cmp('bnvar_inv', dbnvar_inv, bnvar_inv)
-# cmp('bnvar', dbnvar, bnvar)
-# cmp('bndiff2', dbndiff2, bndiff2)
-# cmp('bndiff', dbndiff, bndiff)
-# cmp('bnmeani', dbnmeani, bnmeani)
-# cmp('hprebn', dhprebn, hprebn)
-# cmp('embcat', dembcat, embcat)
+cmp('bnvar_inv', dbnvar_inv, bnvar_inv)
+cmp('bnvar', dbnvar, bnvar)
+cmp('bndiff2', dbndiff2, bndiff2)
+cmp('bndiff', dbndiff, bndiff)
+cmp('bnmeani', dbnmeani, bnmeani)
+cmp('hprebn', dhprebn, hprebn)
+cmp('embcat', dembcat, embcat)
+cmp('W1', dW1, W1)
+cmp('b1', db1, b1)
+cmp('emb', demb, emb)
+cmp('C', dC, C)
