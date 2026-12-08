@@ -1,18 +1,36 @@
 .venv/
 __pycache__/
 *.pyc
-bigram_plot.png
+
+# --------------------------------------------------------------------------------------------------
+# Generated plots / graph outputs (produced by running python scripts)
+# --------------------------------------------------------------------------------------------------
+# micrograd
+graph
 graph.svg
 plot.png
-graph
-reference_network.png
+
+# makemore (vid1 & general)
+bigram_plot.png
+
+# makemore_vid2
 lr_search.png
 train_loss.png
-embeddings.png
 train_loss_100k.png
-tanh_histograms.png
-tanh_saturation_map.png
+embeddings.png
+
+# makemore_vid3
+tanh_histograms*.png
+tanh_saturation_map*.png
+gaussian_through_matmul.png
 activation_distribution.png
 gradient_distribution.png
 weights_gradient_distribution.png
 update_to_data_ratio.png
+bn_activation_distribution.png
+bn_gradient_distribution.png
+bn_weights_gradient_distribution.png
+bn_update_to_data_ratio.png
+
+# makemore_vid5
+loss_curve.png
