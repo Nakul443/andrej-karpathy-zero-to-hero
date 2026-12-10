@@ -1,3 +1,11 @@
+"""
+PART 7 (nn): Neural network components
+Video: TODO
+Builds on: engine.py
+New in this part: TODO
+Deliberately NOT done (and why): TODO
+"""
+
 # defining a neuron, a layer of neurons, and an MLP (multi-layer perceptron)
 
 """

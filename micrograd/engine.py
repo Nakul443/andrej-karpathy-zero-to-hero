@@ -1,4 +1,12 @@
 """
+PART 2: Value engine and computational graph
+Video: TODO
+Builds on: part1_derivatives.py
+New in this part: TODO
+Deliberately NOT done (and why): TODO
+"""
+
+"""
 We created class 'value' cuz:
     Once c is calculated, Python retains no memory of:
 
@@ -51,6 +59,7 @@ class Value:
     def __repr__(self):
         return f"Value(data={self.data})"
 
+    # added in part 2: __add__
     def __add__(self, other):
         other = other if isinstance(other, Value) else Value(other)
         # adding children to the _children set so that we can backpropagate through the computational graph later on
@@ -76,6 +85,7 @@ class Value:
         return out
         # this return will cause __init__ to be called, which will create a new Value object with the data attribute set to the sum of the data attributes of self and other, and the _children attribute set to a tuple containing self and other, and the _op attribute set to '+'.
 
+    # added in part 2: __mul__
     def __mul__(self, other):
         other = other if isinstance(other, Value) else Value(other)
         # adding children to the _children set so that we can backpropagate through the computational graph later on
@@ -93,6 +103,7 @@ class Value:
         out._backward = _backward
         return out
 
+    # added in part 4: tanh
     def tanh(self):
         # implementation of the tanh activation function: tanh(x) = (e^(2x) - 1) / (e^(2x) + 1)
         x = self.data
@@ -126,6 +137,7 @@ class Value:
         for node in reversed(topo):
             node._backward()
 
+    # added in part 5: __pow__
     # power function
     def __pow__(self, other):
         assert isinstance(other, (int, float)), (
@@ -141,16 +153,20 @@ class Value:
         out._backward = _backward
         return out
 
+    # added in part 5: __neg__
     def __neg__(self):
         return self * -1
 
+    # added in part 5: __sub__
     def __sub__(self, other):
         return self + (-other)
 
+    # added in part 5: __truediv__
     # a * b = a * (1/b) = a * (b**-1)
     def __truediv__(self, other):
         return self * other**-1
 
+    # added in part 5: exp
     # It’s a building block.
     # Later you can write tanh as (e^(2x) - 1) / (e^(2x) + 1) using only exp, +, * and division,
     # and backprop would still work without a dedicated tanh _backward.
@@ -165,9 +181,11 @@ class Value:
         out._backward = _backward
         return out
 
+    # added in part 5: __radd__
     def __radd__(self, other):
         return self + other
 
+    # added in part 5: __rmul__
     # __rmul__ makes 2 * a work by flipping it to a * 2, since Python can’t multiply an int by a Value on its own.
     def __rmul__(self, other):
         return self * other

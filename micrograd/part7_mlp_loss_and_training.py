@@ -1,3 +1,11 @@
+"""
+PART 7: MLP loss and training
+Video: TODO
+Builds on: nn.py
+New in this part: TODO
+Deliberately NOT done (and why): TODO
+"""
+
 from micrograd.engine import Value
 from micrograd.nn import MLP
 
@@ -128,6 +136,7 @@ for k in range(20):
 
     # backward pass
     for p in n.parameters():
+        # TODO(user): why grads must be zeroed each step
         p.grad = 0.0
 
     loss.backward()

@@ -1,3 +1,11 @@
+"""
+PART 3: Calculating derivatives and chain rule
+Video: TODO
+Builds on: engine.py
+New in this part: TODO
+Deliberately NOT done (and why): TODO
+"""
+
 # in this file we will visualize the computational graph of a Value object,
 # and see how back propagation works, and how the gradients are calculated and propagated through the graph
 

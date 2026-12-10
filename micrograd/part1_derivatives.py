@@ -1,3 +1,11 @@
+"""
+PART 1: Derivatives basics and slope
+Video: TODO
+Builds on: None
+New in this part: TODO
+Deliberately NOT done (and why): TODO
+"""
+
 from pathlib import Path
 
 import matplotlib.pyplot as plt

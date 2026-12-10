@@ -1,3 +1,11 @@
+"""
+PART 4: Manual backpropagation
+Video: TODO
+Builds on: part3_chain_rule.py
+New in this part: TODO
+Deliberately NOT done (and why): TODO
+"""
+
 # implementing an example of back propagation in a simple neural network using the micrograd library
 
 from pathlib import Path
