@@ -1,11 +1,7 @@
 # implementing an example of back propagation in a simple neural network using the micrograd library
 
-from graph_visualisation import draw_dot
-
-try:
-    from engine import Value
-except ImportError:
-    from micrograd.engine import Value
+from micrograd.engine import Value
+from micrograd.graph_visualisation import draw_dot
 
 # input x1,x2
 x1 = Value(2.0, label="x1")

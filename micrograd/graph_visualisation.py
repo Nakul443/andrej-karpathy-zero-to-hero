@@ -52,7 +52,7 @@ def draw_dot(root, format="svg", rankdir="LR"):
 if __name__ == "__main__":
     from pathlib import Path
 
-    from engine import Value
+    from micrograd.engine import Value
 
     a = Value(2.0, label="a")
     b = Value(-3.0, label="b")

@@ -1,11 +1,7 @@
 from pathlib import Path
 
-from graph_visualisation import draw_dot
-
-try:
-    from engine import Value
-except ImportError:
-    from micrograd.engine import Value
+from micrograd.engine import Value
+from micrograd.graph_visualisation import draw_dot
 
 # 1. Inputs and weights
 x1 = Value(2.0, label="x1")
