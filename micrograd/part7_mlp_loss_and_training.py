@@ -56,7 +56,12 @@ loss = sum of squared errors over all examples
 """
 
 # yout = prediction from the network, ygt = ground truth target (from ys)
-loss = sum(((yout - ygt) ** 2 for ygt, yout in zip(ys, ypred)))
+loss = sum(
+    (
+        ((yout[0] if isinstance(yout, list) else yout) - ygt) ** 2
+        for ygt, yout in zip(ys, ypred)
+    )
+)
 
 """
 # loss = sum((yout - ygt) ** 2 for ygt, yout in zip(ys, ypred))
@@ -130,7 +135,7 @@ for k in range(20):
     ypred = [n(x) for x in xs]
     loss = Value(0.0)
     for ygt, yout in zip(ys, ypred):
-        prediction = yout
+        prediction = yout[0] if isinstance(yout, list) else yout
         loss = loss + (prediction - ygt) ** 2
     # loss = sum((yout - ygt)**2 for ygt, yout in zip(ys,ypred))
 
