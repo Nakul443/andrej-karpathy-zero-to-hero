@@ -172,42 +172,43 @@ class Value:
             node._backward()
 
 
-a = Value(2.0, label="a")
-b = Value(-3.0, label="b")
-c = Value(10.0, label="c")
-e = a * b
-e.label = "e"
-d = e + c
-d.label = "d"
-f = Value(-2.0, label="f")
-L = d * f
-L.label = "L"  # output of the graph
+if __name__ == "__main__":
+    a = Value(2.0, label="a")
+    b = Value(-3.0, label="b")
+    c = Value(10.0, label="c")
+    e = a * b
+    e.label = "e"
+    d = e + c
+    d.label = "d"
+    f = Value(-2.0, label="f")
+    L = d * f
+    L.label = "L"  # output of the graph
 
 
-# print(a+b) # this will raise an error because we haven't defined how to add two Value objects together yet
-# # internally python will call, a.__add__(b), which will return a new Value object with the data attribute set to the sum of the data attributes of a and b, which is -1.0
+    # print(a+b) # this will raise an error because we haven't defined how to add two Value objects together yet
+    # # internally python will call, a.__add__(b), which will return a new Value object with the data attribute set to the sum of the data attributes of a and b, which is -1.0
 
-# print((a*b)+c)
-# # internally python will call, (a.__mul__(b)).__add__(c)
+    # print((a*b)+c)
+    # # internally python will call, (a.__mul__(b)).__add__(c)
 
-# print(
-#     d._prev
-# )  # this will print the set of Value objects that were used to create d, which is {a, b, c}
-# print(d._op)  # this will print the operation that was used to create d, which is +
-"""
-d  (+)
-├── temp (*)      <- d._prev contains this
-│   ├── a
-│   └── b         <- temp._prev contains these
-└── c
+    # print(
+    #     d._prev
+    # )  # this will print the set of Value objects that were used to create d, which is {a, b, c}
+    # print(d._op)  # this will print the operation that was used to create d, which is +
+    """
+    d  (+)
+    ├── temp (*)      <- d._prev contains this
+    │   ├── a
+    │   └── b         <- temp._prev contains these
+    └── c
 
-Quick way to see it
+    Quick way to see it
 
-print(d._prev)         # {Value(data=-6.0), Value(data=10.0)}
-print(d._op)           # +
-for child in d._prev:
-    print(child, child._op, child._prev)
-"""
+    print(d._prev)         # {Value(data=-6.0), Value(data=10.0)}
+    print(d._op)           # +
+    for child in d._prev:
+        print(child, child._op, child._prev)
+    """
 
 
-# --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------#
+    # --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------#
