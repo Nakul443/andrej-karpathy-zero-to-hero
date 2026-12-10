@@ -10,7 +10,8 @@ Each class only knows about the level directly below it, so each one collects fr
 - A `Layer` knows its neurons, but not their weights.
 - An `MLP` knows its layers, but not their neurons.
 
-So `mlp.parameters()` asks each layer, each layer asks each neuron, and each neuron hands back its own `w` and `b`. The lists get joined as they come back up.
+So `mlp.parameters()` asks each layer, each layer asks each neuron,
+and each neuron hands back its own `w` and `b`. The lists get joined as they come back up.
 
 The purpose is that you can call one method on the whole network and get all 41 parameters,
 without digging through `mlp.layers[i].neurons[j].w[k]` by hand.

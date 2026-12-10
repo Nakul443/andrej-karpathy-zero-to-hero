@@ -1,5 +1,7 @@
 # implementing an example of back propagation in a simple neural network using the micrograd library
 
+from pathlib import Path
+
 from micrograd.engine import Value
 from micrograd.graph_visualisation import draw_dot
 
@@ -35,9 +37,8 @@ o.label = "o"
 
 """
 
-draw_dot(o, format="svg", rankdir="LR").render(
-    "graph", view=True
-)  # render the graph to a file and open it in the default viewer
+output_path = Path(__file__).parent / "graph"
+draw_dot(o, format="svg", rankdir="LR").render(str(output_path), view=True)
 
 """
 
