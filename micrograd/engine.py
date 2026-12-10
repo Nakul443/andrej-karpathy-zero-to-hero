@@ -51,53 +51,8 @@ class Value:
     def __repr__(self):
         return f"Value(data={self.data})"
 
-    # __rmul__ makes 2 * a work by flipping it to a * 2, since Python can’t multiply an int by a Value on its own.
-    def __rmul__(self, other):
-        return self * other
-    
-    
-
-    # power function
-    def __pow__(self, other):
-        assert isinstance(other, (int, float)), "only supporting int/float powers for now"
-        out = Value(self.data**other, (self,), f'**{other}')
-
-        def _backward():
-            # derivative of d(f(x)^a)/dx
-            # multiplication with out.grad is the chain rule
-            self.grad += other * (self.data**(other-1)) * out.grad
-        out._backward = _backward
-        return out
-
-    # a * b = a * (1/b) = a * (b**-1)
-    def __truediv__(self, other):
-        return self * other**-1
-
-    def __neg__(self):
-        return self * -1
-
-    def __sub__(self, other):
-        return self + (-other)
-
-    def __radd__(self, other):
-        return self + other
-
-    # It’s a building block.
-    # Later you can write tanh as (e^(2x) - 1) / (e^(2x) + 1) using only exp, +, * and division,
-    # and backprop would still work without a dedicated tanh _backward.
-    def exp(self):
-        x = self.data
-        out = Value(math.exp(x), (self,), 'exp')
-
-        def _backward():
-            self.grad += out.data * out.grad # cuz d/d(e^x) = e^x = out.data
-            # do/dx (which is self grad here) = do/d(out) * d(out)/dx = out.grad * out.data
-
-        out._backward = _backward
-        return out
-
     def __add__(self, other):
-        other = other if isinstance(other,Value) else Value(other)
+        other = other if isinstance(other, Value) else Value(other)
         # adding children to the _children set so that we can backpropagate through the computational graph later on
         out = Value(
             self.data + other.data,
@@ -122,7 +77,7 @@ class Value:
         # this return will cause __init__ to be called, which will create a new Value object with the data attribute set to the sum of the data attributes of self and other, and the _children attribute set to a tuple containing self and other, and the _op attribute set to '+'.
 
     def __mul__(self, other):
-        other = other if isinstance(other,Value) else Value(other)
+        other = other if isinstance(other, Value) else Value(other)
         # adding children to the _children set so that we can backpropagate through the computational graph later on
         out = Value(
             self.data * other.data,
@@ -171,6 +126,52 @@ class Value:
         for node in reversed(topo):
             node._backward()
 
+    # power function
+    def __pow__(self, other):
+        assert isinstance(other, (int, float)), (
+            "only supporting int/float powers for now"
+        )
+        out = Value(self.data**other, (self,), f"**{other}")
+
+        def _backward():
+            # derivative of d(f(x)^a)/dx
+            # multiplication with out.grad is the chain rule
+            self.grad += other * (self.data ** (other - 1)) * out.grad
+
+        out._backward = _backward
+        return out
+
+    def __neg__(self):
+        return self * -1
+
+    def __sub__(self, other):
+        return self + (-other)
+
+    # a * b = a * (1/b) = a * (b**-1)
+    def __truediv__(self, other):
+        return self * other**-1
+
+    # It’s a building block.
+    # Later you can write tanh as (e^(2x) - 1) / (e^(2x) + 1) using only exp, +, * and division,
+    # and backprop would still work without a dedicated tanh _backward.
+    def exp(self):
+        x = self.data
+        out = Value(math.exp(x), (self,), "exp")
+
+        def _backward():
+            self.grad += out.data * out.grad  # cuz d/d(e^x) = e^x = out.data
+            # do/dx (which is self grad here) = do/d(out) * d(out)/dx = out.grad * out.data
+
+        out._backward = _backward
+        return out
+
+    def __radd__(self, other):
+        return self + other
+
+    # __rmul__ makes 2 * a work by flipping it to a * 2, since Python can’t multiply an int by a Value on its own.
+    def __rmul__(self, other):
+        return self * other
+
 
 if __name__ == "__main__":
     a = Value(2.0, label="a")
@@ -183,7 +184,6 @@ if __name__ == "__main__":
     f = Value(-2.0, label="f")
     L = d * f
     L.label = "L"  # output of the graph
-
 
     # print(a+b) # this will raise an error because we haven't defined how to add two Value objects together yet
     # # internally python will call, a.__add__(b), which will return a new Value object with the data attribute set to the sum of the data attributes of a and b, which is -1.0
@@ -209,6 +209,5 @@ if __name__ == "__main__":
     for child in d._prev:
         print(child, child._op, child._prev)
     """
-
 
     # --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------#
