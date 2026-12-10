@@ -33,6 +33,7 @@ plt.savefig(
 # EXERCISE 2: Calculating the derivative of f(x) at a specific point x
 
 # now let's plot the function f(x) and its derivative f'(x) on the same graph'
+# NOTE: only the slope is calculated in this exercise; the derivative is not plotted.
 # in simple words, here we are going to calculate the slope of the function f(x) at a specific point x,
 # which is the derivative f'(x), and then plot both the function and its derivative on the same graph
 
@@ -72,7 +73,7 @@ d2 = (a) * b + c
 
 # print('d1:', d1)
 # print('d2:', d2) # d2 will be slightly lower than d1 because we increased 'a' by a small amount 'h',
-#   which makes the product a*b slightly larger, and thus d2 slightly smaller than d1
+#   which makes the product a*b slightly more negative (smaller), and thus d2 slightly smaller than d1
 # print('slope', (d2 - d1) / h) # this is the derivative of d with respect to a,
 #                             # which tells us how much d changes when we change a by a small amount h
 # # since d2 is smaller than d1, the slope is negative, which means that increasing a decreases d, and vice versa

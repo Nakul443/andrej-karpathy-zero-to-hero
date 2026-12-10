@@ -1,12 +1,12 @@
 from micrograd.engine import Value
 from micrograd.nn import MLP
 
-
 x = [
     2.0,
     3.0,
     -1.0,
-]  # creates a neuron that expects 3 inputs, generating 3 random weights and 1 random bias.
+]
+# creates an MLP whose first layer expects 3 inputs, generating 3 random weights and 1 random bias.
 n = MLP(3, [4, 4, 1])
 # print(n(x))
 
@@ -48,9 +48,7 @@ loss = sum of squared errors over all examples
 """
 
 # yout = prediction from the network, ygt = ground truth target (from ys)
-loss = sum(
-    ((yout - ygt) ** 2 for ygt, yout in zip(ys, ypred))
-)
+loss = sum(((yout - ygt) ** 2 for ygt, yout in zip(ys, ypred)))
 
 """
 # loss = sum((yout - ygt) ** 2 for ygt, yout in zip(ys, ypred))
@@ -82,8 +80,7 @@ assert isinstance(loss, Value)
 loss.backward()
 
 print(n.layers[0].neurons[0].w[0].grad)
-# so this tells us if we slightly increase this particular weight
-# of this particular neuron of this particular layer, we can reduce the loss
+# the sign of this grad tells us the direction: positive means increasing this weight increases the loss, negative means it decreases the loss
 
 
 # -------------------------------------------------------------------------------------------------------------------------------

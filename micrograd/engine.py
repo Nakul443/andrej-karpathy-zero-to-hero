@@ -68,7 +68,7 @@ class Value:
             Apply the chain rule:
                 do/d(other) = do/d(out) * d(out)/d(other)
                             =  out.grad * 1.0
-                which is the line you asked about:
+                which is the line:
                     other.grad = 1.0 * out.grad
             """
 

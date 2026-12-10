@@ -54,7 +54,7 @@ draw_dot(o, format="svg", rankdir="LR").render(str(output_path), view=True)
 # ---------------------------------------------------------------------------------------------------------------------------------#
 
 # implementation of back propagation in a simple neural network using the micrograd library
-# look at the graph.svg in root directory
+# run this file to generate graph.svg next to it (gitignored)
 
 """
 # 1. first calculate do/do
@@ -77,13 +77,13 @@ do/dn = do/do * do/dn
 n.grad = o.grad * (1 - o.data**2)  # chain rule: (this is n.grad) do/dn = do/do * do/dn
 # n.grad = do/dn
 """
-in your current code:
-    in your file, b = 6.7
+in this code:
+    in this file, b = 6.7
         - n = 0.7
         - o = tanh(n)
         - o = tanh(0.7) = 0.6043677771171635
-        so the local derivative of the tanh operation is: 1 - o**2 = 1 - 0.6043677771171635**2 = 0.635493
-        so the gradient of n is: n.grad = o.grad * (1 - o**2) = 1.0 * 0.635493 = 0.635493
+        so the local derivative of the tanh operation is: 1 - o**2 = 1 - 0.6043677771171635**2 = 0.634740
+        so the gradient of n is: n.grad = o.grad * (1 - o**2) = 1.0 * 0.634740 = 0.634740
 """
 
 
