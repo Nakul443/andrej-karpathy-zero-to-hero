@@ -51,7 +51,8 @@ def draw_dot(root, format="svg", rankdir="LR"):
 
 if __name__ == "__main__":
     from pathlib import Path
-    from part2_defining_data_structures_objects import Value
+
+    from engine import Value
 
     a = Value(2.0, label="a")
     b = Value(-3.0, label="b")
@@ -69,4 +70,3 @@ if __name__ == "__main__":
     dot = draw_dot(L)
     dot.render(str(output_path), format="svg", cleanup=True)
     print(f"Graph generated at: {output_path}.svg")
-

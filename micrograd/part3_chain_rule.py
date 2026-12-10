@@ -11,9 +11,9 @@ to understand how the computational graph is built and how the gradients are cal
 # manual code to try and visualize the computational graph of a Value object
 # how back propagation works, and how the gradients are calculated and propagated through the graph
 try:
-    from part2_defining_data_structures_objects import Value
+    from engine import Value
 except ImportError:
-    from micrograd.part2_defining_data_structures_objects import Value
+    from micrograd.engine import Value
 
 
 # dummy function

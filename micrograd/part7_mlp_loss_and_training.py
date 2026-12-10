@@ -23,9 +23,9 @@ If you later add a new kind of layer, you only write its `parameters()`, and `ML
 import random
 
 try:
-    from part2_defining_data_structures_objects import Value
+    from engine import Value
 except ImportError:
-    from micrograd.part2_defining_data_structures_objects import Value
+    from micrograd.engine import Value
 
 
 class Neuron:
