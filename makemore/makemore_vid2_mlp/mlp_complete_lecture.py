@@ -34,7 +34,7 @@ X, Y = (
 )  # X is input to the neural net and y is the labels for each example inside X
 # generalized: set num_words = len(words) to use the full dataset instead of hardcoding [:5]
 num_words = len(words)
-for w in words[:4]:
+for w in words[:5]:
     # print(w)  # emma, emma gives 5 examples alone
     context = [0] * block_size
     # print(context)
@@ -297,7 +297,7 @@ lrs = 10**lre # uses those numbres as exponents of 10, giving learning rates fro
 lri = []
 lossi = []
 
-for i in range(100):
+for i in range(1000):
 
     # minibatch construct
 
@@ -430,13 +430,13 @@ emb = C[Xtr]
 h = torch.tanh(emb.view(-1,6) @ W1 + b1)
 logits = h @ W2 + b2
 loss = F.cross_entropy(logits,Ytr)
-loss
+print(loss.item())
 
 emb = C[Xdev]
 h = torch.tanh(emb.view(-1,6) @ W1 + b1)
 logits = h @ W2 + b2
 loss = F.cross_entropy(logits,Ydev)
-loss
+print(loss.item())
 
 '''
 underfitting:
