@@ -78,8 +78,8 @@ character -> [number, number]
 For a small batch:
 
 ```text
-X shape: (32, 5)
-C[X] shape: (32, 5, 2)
+X shape: (32, 3)
+C[X] shape: (32, 3, 2)
 ```
 
 Why embeddings:
@@ -96,11 +96,12 @@ Training adjusts them.
 One example has several characters.
 Each character has `emb_dim` numbers.
 
-With 5 characters and 2 embedding numbers:
+With 3 characters and 2 embedding numbers:
 
 ```text
-5 * 2 = 10 input numbers
+3 * 2 = 6 input numbers
 ```
+(part1_mlp_building_net.py uses block_size = 3; training in part2_mlp_train.py uses 5, which gives 5 * 2 = 10 at emb_dim = 2.)
 
 The code flattens the embeddings:
 

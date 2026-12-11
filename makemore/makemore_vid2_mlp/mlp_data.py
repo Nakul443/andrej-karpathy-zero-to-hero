@@ -30,11 +30,13 @@ vocab_size = len(itos)
 # --------------------------------------------------------------------------------------------------
 
 # build the dataset
-block_size = 5  # context length: how many characters do we take to predict the next one?
+block_size = (
+    5  # context length: how many characters do we take to predict the next one?
+)
 # we're taking 3 characters to predict the fourth one
 
 
-def build_dataset(words):
+def build_dataset(words, block_size=block_size):
     # X is input to the neural net and Y is the labels for each example inside X
     # the model only ever sees X (the context). Y is the right answer, used afterwards to compute the loss.
     X, Y = [], []
@@ -81,12 +83,22 @@ Train / Dev (Validation) / Test split (80% / 10% / 10%):
 shuffled_words = words.copy()
 random.seed(42)
 random.shuffle(shuffled_words)
-n1 = int(0.8 * len(shuffled_words))  # index cutoffs for 80% (n1) of the shuffled word list
-n2 = int(0.9 * len(shuffled_words))  # index cutoffs for 90% (n2) of the shuffled word list
+n1 = int(
+    0.8 * len(shuffled_words)
+)  # index cutoffs for 80% (n1) of the shuffled word list
+n2 = int(
+    0.9 * len(shuffled_words)
+)  # index cutoffs for 90% (n2) of the shuffled word list
 
-Xtr, Ytr = build_dataset(shuffled_words[:n1])  # First 80% of words → training set (tr). Used to actually update C, W1, b1, W2, b2
-Xdev, Ydev = build_dataset(shuffled_words[n1:n2])  # Middle 10% of words (from n1 up to n2) → dev / validation set (dev). Used to test ideas and pick good settings (like n_hidden, emb_dim, or learning rate).
-Xte, Yte = build_dataset(shuffled_words[n2:])  # Last 10% of words (from n2 to the end) → test set (te). Kept aside for checking final performance on unseen words.
+Xtr, Ytr = build_dataset(
+    shuffled_words[:n1]
+)  # First 80% of words → training set (tr). Used to actually update C, W1, b1, W2, b2
+Xdev, Ydev = build_dataset(
+    shuffled_words[n1:n2]
+)  # Middle 10% of words (from n1 up to n2) → dev / validation set (dev). Used to test ideas and pick good settings (like n_hidden, emb_dim, or learning rate).
+Xte, Yte = build_dataset(
+    shuffled_words[n2:]
+)  # Last 10% of words (from n2 to the end) → test set (te). Kept aside for checking final performance on unseen words.
 
 """
 Concrete Example (With 100 Words)

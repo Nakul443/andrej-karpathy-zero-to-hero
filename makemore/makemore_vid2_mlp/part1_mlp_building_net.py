@@ -1,6 +1,8 @@
 import torch
 import torch.nn.functional as F
-from mlp_data import block_size, build_dataset, vocab_size, words
+from mlp_data import build_dataset, vocab_size, words
+
+block_size = 3  # lecture setting (mlp_data.py uses 5 for the full training runs)
 
 # This file builds the neural net step by step on a SMALL dataset, so the shapes are easy to follow.
 # (the dataset is built in mlp_data.py, the full training loop is in mlp_train.py)
@@ -10,12 +12,12 @@ from mlp_data import block_size, build_dataset, vocab_size, words
 
 # small dataset: the first 5 names (emma, olivia, ava, isabella, sophia) give 32 examples
 # (emma gives 5 examples alone)
-X, Y = build_dataset(words[:5])
+X, Y = build_dataset(words[:5], block_size)
 
 
 # ------------------------------------------------------------------------------------------------------------------------
 
-'''
+"""
 now we'll build the neural net that takes X as input and predicts Y
 
 # C is a lookup table with one row per character and 2 numbers per row
@@ -31,20 +33,22 @@ Why do this instead of one-hot?
     Our 27 letters will have 2-dimensional embeddings
 
     X has no embedding dimension, since it holds only integers.
-'''
+"""
 
-'''
+"""
 print(C[5]) # this will give the embeddings on position 5
 print(X[13,2]) # It is example at index 13 (the 14th, because counting starts at 0) and context position 2 (the 3rd of the 3 characters). Here it is 1 ('a')
 print(C[X]) # This looks up the embedding for every character in every context at once. Each integer in X is replaced by its 2 numbers, so the shape goes from (32, 3) to (32, 3, 2): 32 examples, 3 characters each, 2 numbers per character.
 print(C[X][13,2]) # embedding of example 13, context position 2 (2 numbers)
 print(C[1]) # this gives the same output as C[X][13,2] because X[13, 2] is 1
-'''
+"""
 
 
 # generalized: vocab_size comes from mlp_data.py (derived from itos/stoi) instead of hardcoding 27, and use emb_dim instead of hardcoding 2
 emb_dim = 2  # embedding dimensions
-C = torch.randn((vocab_size, emb_dim), requires_grad=True)  # embedding table: vocab_size characters, each represented by emb_dim numbers
+C = torch.randn(
+    (vocab_size, emb_dim), requires_grad=True
+)  # embedding table: vocab_size characters, each represented by emb_dim numbers
 
 emb = C[X]
 # print("emb shape", emb.shape)
@@ -53,7 +57,7 @@ emb = C[X]
 
 # ------------------------------------------------------------------------------------------------------------------
 
-'''
+"""
 constructing the hidden layer
 
 # emb.shape = [32, 3, 2]
@@ -69,9 +73,9 @@ but emb.shape = [32,3,2]
 #   W1 has 6 rows (3 characters x 2 numbers each), so every example must be ONE row of 6 numbers.
 #   (32, 3, 2) @ (6, 100) fails, because the last dimension (2) doesn't match W1's first dimension (6).
 #   Each hidden neuron should also see all 3 characters' embeddings together, side by side.
-'''
+"""
 
-'''
+"""
 
 # turning [32,3,2] into [32,6]
 
@@ -106,23 +110,29 @@ what if I do:
     h = torch.tanh(emb.view(-1, input_dim) @ W1 + b1)
         Putting -1 as the first dimension in emb.view(-1, input_dim) tells PyTorch:
             "Figure out the number of rows automatically for me, while making sure each row has input_dim numbers."
-'''
+"""
 
 
 # generalized: compute input_dim from block_size * emb_dim (or emb.shape[1] * emb.shape[2]) and use n_hidden instead of hardcoding 100
 n_hidden = 100  # neurons in the hidden layer
-input_dim = block_size * emb_dim  # how many numbers go into the hidden layer for a single training example
+input_dim = (
+    block_size * emb_dim
+)  # how many numbers go into the hidden layer for a single training example
 W1 = torch.randn((input_dim, n_hidden), requires_grad=True)
-b1 = torch.randn(n_hidden, requires_grad=True)  # n_hidden neurons (a number we choose), so one bias per neuron
+b1 = torch.randn(
+    n_hidden, requires_grad=True
+)  # n_hidden neurons (a number we choose), so one bias per neuron
 
 # generalized: use X.shape[0] (or -1) for batch size and input_dim instead of hardcoding (32, 6)
-h = torch.tanh(emb.view(-1, input_dim) @ W1 + b1)  # applying activation function as well
+h = torch.tanh(
+    emb.view(-1, input_dim) @ W1 + b1
+)  # applying activation function as well
 # print(h)
 
 
 # ------------------------------------------------------------------------------------------------------------------------
 
-'''
+"""
 so this concept of log likelihood is for understanding purposes only
 in reality we use cross entropy
 cuz in every step of log likelihood, we create a new tensor with new values, which is very inefficient
@@ -143,9 +153,9 @@ so:
 logits = torch.tensor([-100, -3, 0, 100]) - 100
 greater number becomes zero and all other numbers become some negative number
 
-'''
+"""
 
-'''
+"""
 the final layer
 
 You exponentiate logits (logits.exp()) because:
@@ -154,9 +164,9 @@ You exponentiate logits (logits.exp()) because:
     # Taking e^x (exp()) turns any real number into a strictly positive number,
         # and then dividing by the row sum turns those positive "fake counts" into clean probabilities.
 
-'''
+"""
 
-'''
+"""
 loss = -prob[torch.arange(32),Y].log().mean():
     # prob: A table of predicted probabilities with shape (32, 27)
         (32 examples, and 27 character probabilities in each row).
@@ -176,10 +186,10 @@ loss = -prob[torch.arange(32),Y].log().mean():
     # .mean():
         # Averages all 32 loss values into one single number (loss),
         # giving you a single score to judge how well the batch is doing.
-'''
+"""
 
 
-'''
+"""
 F.cross_entropy(logits,Y):
 
 # What it does:
@@ -189,7 +199,7 @@ F.cross_entropy(logits,Y):
 # Why it's better:
     # It avoids creating extra temporary tensors at every step and shifts logits by subtracting the row max first
     # so exp(100) doesn't blow up into inf or nan.
-'''
+"""
 
 
 # ---------------------------------------FORWARD PASS--------------------------------------------------------
@@ -210,11 +220,11 @@ parameters = [C, W1, b1, W2, b2]
 # converting into probabilities (normalize into probabilities)
 # prob = counts / counts.sum(1, keepdim=True) # sum along the row
 
-'''
+"""
 For each training example, it looks up the probability the model gave to the actual right next letter,
 takes the negative log of that probability (so bad guesses give a high loss and good guesses give a low loss),
 and then averages those numbers across all examples into one single score (loss)
-'''
+"""
 # negative log likelihood loss
 # loss = -prob[torch.arange(32),Y].log().mean()
 
