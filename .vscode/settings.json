@@ -3,5 +3,12 @@
     "python.defaultInterpreterPath": "/usr/bin/python3",
     "python.analysis.extraPaths": [
         "/home/me/.local/lib/python3.14/site-packages"
+    ],
+    "python-envs.pythonProjects": [
+        {
+            "path": "makemore/makemore_vid2_mlp",
+            "envManager": "ms-python.python:venv",
+            "packageManager": "ms-python.python:pip"
+        }
     ]
 }
