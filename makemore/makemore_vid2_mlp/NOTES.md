@@ -1,5 +1,13 @@
 # Makemore Video 2 notes
 
+| Notes sections | File |
+|---|---|
+| 1-2 | `mlp_data.py` |
+| 3-7 | `part1_mlp_building_net.py` |
+| 8 | `part1_mlp_building_net.py` (first step) and `part2_mlp_train.py` (`backward_and_update`) |
+| 9-14 | `part2_mlp_train.py` |
+| Original single-file version of the whole lesson | `mlp_complete_lecture.py` |
+
 This folder builds a character-level model that uses several previous characters.
 
 The model takes a short character window and predicts the next character.
@@ -24,7 +32,6 @@ For every name, the code starts with five dots:
 ...emm
 ..emma
 .emma.
-emma..
 ```
 
 Every row has:
@@ -317,3 +324,19 @@ Characters used in similar positions may move close together.
 
 The plot is one way to inspect what the network learned.
 It does not directly prove which characters are correct or wrong.
+
+## 15. Weight initialization
+
+TODO(user): see the docstring "EXPLANATION OF WEIGHT INITIALIZATION FIX" at the end of part2_mlp_train.py
+
+## 16. Sampling from the model
+
+TODO(user)
+
+## 17. Bigger runs and the learning-rate schedule
+
+TODO(user): emb_dim 15, n_hidden 300, 100,000 steps, 3-stage schedule; see the chronological summary at the end of part2_mlp_train.py
+
+## 18. Train/dev gap
+
+TODO(user)
