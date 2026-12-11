@@ -1,3 +1,12 @@
+"""
+PART 1: building the neural network step by step
+Video: TODO(user): timestamp link
+Reading order: mlp_data.py -> part1_mlp_building_net.py -> part2_mlp_train.py
+Builds on: mlp_data.py
+New in this part: TODO
+Deliberately NOT done (and why): TODO
+"""
+
 import torch
 import torch.nn.functional as F
 from mlp_data import build_dataset, vocab_size, words
@@ -8,6 +17,7 @@ block_size = 3  # lecture setting (mlp_data.py uses 5 for the full training runs
 # (the dataset is built in mlp_data.py, the full training loop is in part2_mlp_train.py)
 #
 # The picture we are following (Bengio et al. 2003):
+# (the picture is reference_mlp_network.png in this folder)
 #   indexes of the 3 previous characters -> table look-up in C -> hidden layer (tanh) -> softmax -> next character
 
 # small dataset: the first 5 names (emma, olivia, ava, isabella, sophia) give 32 examples

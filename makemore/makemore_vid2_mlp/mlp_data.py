@@ -1,3 +1,12 @@
+"""
+PART N: shared data module (imported by part1 and part2, not a lesson on its own)
+Video: TODO(user): timestamp link
+Reading order: mlp_data.py -> part1_mlp_building_net.py -> part2_mlp_train.py
+Builds on: None
+New in this part: TODO
+Deliberately NOT done (and why): TODO
+"""
+
 import random
 from pathlib import Path
 

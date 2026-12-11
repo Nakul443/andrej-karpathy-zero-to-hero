@@ -1,3 +1,12 @@
+"""
+PART 2: training the MLP
+Video: TODO(user): timestamp link
+Reading order: mlp_data.py -> part1_mlp_building_net.py -> part2_mlp_train.py
+Builds on: part1_mlp_building_net.py
+New in this part: TODO
+Deliberately NOT done (and why): TODO
+"""
+
 from pathlib import Path
 
 import matplotlib.pyplot as plt  # for making figures
@@ -56,6 +65,8 @@ def reset_parameters():
     C, W1, b1, W2, b2 = parameters
 
 
+# NOTE: the shape comments below use the lecture's example numbers (batch 32, block_size 3, n_hidden 100).
+# Here batch_size = 128, block_size = 5 (from mlp_data.py), and emb_dim / n_hidden change later in the file.
 def forward(Xb):
     # Xb: (batch_size, block_size) integers
     emb = C[Xb]  # (32, 3, 2)  (batch_size, block_size, emb_dim)
@@ -66,10 +77,13 @@ def forward(Xb):
     logits = h @ W2 + b2  # (32, 27)  (batch_size, vocab_size)
     return logits
 
-'''
+
+"""
 we're basically nudging each parameter a small step
 in the direction that reduces error
-'''
+"""
+
+
 def backward_and_update(loss, lr):
     # parameters = [C, W1, b1, W2, b2]
 
@@ -200,7 +214,7 @@ data split: training split, dev/validation split, test split (80% / 10% / 10%, b
 # why did we decay the learning rate
 # ------------------------------------------------------------------------------------------------------------------------
 
-'''
+"""
 
 Because a learning rate that is good at the start is too big at the end.
 
@@ -244,9 +258,7 @@ A smaller drop at a time gives the weights a smoother landing.
 
 The decay mainly fine-tunes the model at the end. The big early steps do most of the learning.
 
-'''
-
-
+"""
 
 
 # ------------------------------------------------------------------------------------------------------------------------
@@ -544,8 +556,8 @@ STEP 5: SCALING UP MODEL CAPACITY (EMB_DIM = 15, N_HIDDEN = 300)
   more representational power to fit complex multi-character context patterns.
 """
 
-#------------------------------------------------------------------------------------------------------------------------------
+# ------------------------------------------------------------------------------------------------------------------------------
 
-'''
+"""
 
-'''
+"""
