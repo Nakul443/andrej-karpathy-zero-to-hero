@@ -5,7 +5,7 @@ from mlp_data import build_dataset, vocab_size, words
 block_size = 3  # lecture setting (mlp_data.py uses 5 for the full training runs)
 
 # This file builds the neural net step by step on a SMALL dataset, so the shapes are easy to follow.
-# (the dataset is built in mlp_data.py, the full training loop is in mlp_train.py)
+# (the dataset is built in mlp_data.py, the full training loop is in part2_mlp_train.py)
 #
 # The picture we are following (Bengio et al. 2003):
 #   indexes of the 3 previous characters -> table look-up in C -> hidden layer (tanh) -> softmax -> next character
@@ -170,7 +170,7 @@ You exponentiate logits (logits.exp()) because:
 loss = -prob[torch.arange(32),Y].log().mean():
     # prob: A table of predicted probabilities with shape (32, 27)
         (32 examples, and 27 character probabilities in each row).
-    # torch.arange(32): Creates the row numbers 0, 1, 2, ..., 31—one for each example in your batch.
+    # torch.arange(32): Creates the row numbers 0, 1, 2, ..., 31—one for each example in the batch.
     # Y: Holds the true next-character number for each of the 32 examples (for example, 5 for 'e', 13 for 'm', etc.).
     # prob[torch.arange(32), Y]:
         # Pairs each row with its true answer column and grabs just those 32 probabilities!
@@ -246,4 +246,4 @@ with torch.no_grad():
         p -= lr * p.grad
 
 # one step on 32 examples is a tiny improvement.
-# next: mlp_train.py repeats this thousands of times, on random mini-batches of the full training set.
+# next: part2_mlp_train.py repeats this thousands of times, on random mini-batches of the full training set.

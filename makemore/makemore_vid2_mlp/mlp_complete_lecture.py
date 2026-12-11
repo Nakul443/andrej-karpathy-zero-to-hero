@@ -79,7 +79,7 @@ print(C[5]) # this will give the embeddings on position 5
 print(X[13,2]) # It is example at index 13 (the 14th, because counting starts at 0) and context position 2 (the 3rd of the 3 characters)
 print(C[X]) # This looks up the embedding for every character in every context at once. Each integer in X is replaced by its 2 numbers, so the shape goes from (32, 3) to (32, 3, 2): 32 examples, 3 characters each, 2 numbers per character.
 print(C[X][13,2]) # embedding of example 13, context position 2 (2 numbers)
-print(C[1]) # this gives the same output as C([X][13,2]) because X[13, 2] is 1
+print(C[1]) # this gives the same output as C[X][13,2] because X[13, 2] is 1
 '''
 
 
@@ -174,7 +174,7 @@ we cannot pass very large numbers through the logits
 eg:
 logits = torch.tensor([-100, -3, 0, 100])
 counts = logits.exp()
-exp(100) will give nan (not a number), it will be very very high
+exp(100) will overflow to inf (and inf / inf then gives nan, "not a number")
 
 what pytorch does in cross entropy is that it calculates the highest number in logits
 and subtracts that number with the complete array so it equalises
@@ -200,7 +200,7 @@ You exponentiate logits (logits.exp()) because:
 loss = -prob[torch.arange(32),Y].log().mean():
     # prob: A table of predicted probabilities with shape (32, 27)
         (32 examples, and 27 character probabilities in each row).
-    # torch.arange(32): Creates the row numbers 0, 1, 2, ..., 31—one for each example in your batch.
+    # torch.arange(32): Creates the row numbers 0, 1, 2, ..., 31—one for each example in the batch.
     # Y: Holds the true next-character number for each of the 32 examples (for example, 5 for 'e', 13 for 'm', etc.).
     # prob[torch.arange(32), Y]:
         # Pairs each row with its true answer column and grabs just those 32 probabilities!
@@ -334,14 +334,14 @@ plt.plot(lri, lossi)
 #-------------------------------------------------------------------------------------------------------------------------
 
 '''
-At the bottom, you have conceptual notes pasted from the lesson:
+Conceptual notes from the lesson:
     Pick a learning rate from the plot (plt.plot(lri, lossi)):
         Too small: loss barely moves.
         Too big: loss bounces wildly or shoots up (nan).
         Sweet spot: right before it starts blowing up (often around 0.1 in this model).
 
 Train, then decay learning rate:
-    # Train for a bunch of steps at your chosen learning rate, then lower it by 10x (for example 0.1 → 0.01)
+    # Train for a bunch of steps at the chosen learning rate, then lower it by 10x (for example 0.1 → 0.01)
         near the end to fine-tune more gently.
 
 Train / Dev (Validation) / Test split (80% / 10% / 10%):
@@ -379,7 +379,7 @@ Train / Dev (Validation) / Test split (80% / 10% / 10%):
 #--------------------------------------------------------------------------------------------------------------------------
 
 '''
-we're not building the dataset by distributing it into parts
+we're now building the dataset by distributing it into parts
 training split, dev split, test split
 '''
 

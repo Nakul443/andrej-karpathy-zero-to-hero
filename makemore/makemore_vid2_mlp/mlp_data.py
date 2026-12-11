@@ -6,8 +6,8 @@ import torch
 # Dataset for the MLP (multi-layer perceptron) character model: 3 previous characters -> predict the next one.
 #
 # The other two files import from here:
-#   mlp_walkthrough.py  builds the network step by step on a small batch, to understand the shapes
-#   mlp_train.py        trains it on the training split and checks the loss on the dev split
+#   part1_mlp_building_net.py  builds the network step by step on a small batch, to understand the shapes
+#   part2_mlp_train.py        trains it on the training split and checks the loss on the dev split
 
 # read in all the words
 names_file = Path(__file__).resolve().parent.parent / "names.txt"
@@ -33,7 +33,7 @@ vocab_size = len(itos)
 block_size = (
     5  # context length: how many characters do we take to predict the next one?
 )
-# we're taking 3 characters to predict the fourth one
+# we're taking block_size characters to predict the next one (the lecture uses 3, block_size = 5 here)
 
 
 def build_dataset(words, block_size=block_size):
@@ -42,7 +42,7 @@ def build_dataset(words, block_size=block_size):
     X, Y = [], []
     for w in words:
         # print(w)  # emma, emma gives 5 examples alone
-        context = [0] * block_size  # start of a name: three '.' characters
+        context = [0] * block_size  # start of a name: block_size '.' characters
         for ch in w + ".":
             ix = stoi[ch]  # ix is the integer for the character we're about to predict
             X.append(context)  # stores the current running context
@@ -79,7 +79,7 @@ Train / Dev (Validation) / Test split (80% / 10% / 10%):
 """
 
 # shuffle a COPY of the names, so `words` itself stays in file order (emma, olivia, ava, ...)
-# that way mlp_walkthrough.py can use the first few names for its small example
+# that way part1_mlp_building_net.py can use the first few names for its small example
 shuffled_words = words.copy()
 random.seed(42)
 random.shuffle(shuffled_words)

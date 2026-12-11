@@ -8,7 +8,7 @@ from mlp_data import Xdev, Xtr, Ydev, Ytr, block_size, itos, vocab_size
 # Directory where generated plots will be saved
 plots_dir = Path(__file__).resolve().parent
 
-# Trains the same network that mlp_walkthrough.py builds step by step, but on the full training split,
+# Trains the same network that part1_mlp_building_net.py builds step by step, but on the full training split,
 # using mini-batches. The network is packaged into small functions so nothing is written twice:
 #   init_parameters()      creates the weights (C, W1, b1, W2, b2)
 #   reset_parameters()     creates fresh weights and points the names C, W1, b1, W2, b2 at them
@@ -100,7 +100,7 @@ to reduce the load, what we will do is create random mini batches of data to ope
 """
 ix = torch.randint(0, Xtr.shape[0], (32,)):
     # Instead of passing all the rows of the training set at once every step (about 182,000 rows, which is slow),
-        torch.randint(0, Xtr.shape[0], (32,)) picks 32 random row indices (Xtr[ix] and Ytr[ix]) for one quick step.
+        torch.randint(0, Xtr.shape[0], (32,)) picks 32 random row indices (Xtr[ix] and Ytr[ix]) for one quick step (32 in the lecture; the code below uses batch_size = 128).
     # Faster updates, slightly noisier loss—totally normal!
 """
 
@@ -226,17 +226,17 @@ lr = 0.01  →  10x smaller steps   →  the jitter shrinks, weights settle clos
 
 ## What it looks like
 
-In your loss plot, the curve is jagged,
-and at the step where the learning rate drops (for example step 10000 or 60000 in your runs)
+In the loss plot, the curve is jagged,
+and at the step where the learning rate drops (for example step 10000 or 60000 in these runs)
 the loss makes a small downward jump and the noise shrinks.
 
 ## How we did it
 
 In `train()`, the rate is `lr_high` until `decay_step`, then 10x smaller (`lr_low`).
-Your later 3-stage version steps down more gently: 0.1, then 0.03, then 0.01.
+The later 3-stage version steps down more gently: 0.1, then 0.03, then 0.01.
 A smaller drop at a time gives the weights a smoother landing.
 
-## The workflow from your notes
+## The workflow from the notes
 
 1. Find a decent learning rate (the search plot).
 2. Train for a while at that rate.
@@ -250,7 +250,7 @@ The decay mainly fine-tunes the model at the end. The big early steps do most of
 
 
 # ------------------------------------------------------------------------------------------------------------------------
-# training (added: this follows your notes above, the lr search only finds the learning rate)
+# training (added: this follows the notes above, the lr search only finds the learning rate)
 # ------------------------------------------------------------------------------------------------------------------------
 
 
@@ -378,16 +378,16 @@ print(f"Saved embeddings plot to: {plots_dir / 'embeddings.png'}")
 
 
 # ------------------------------------------------------------------------------------------------------------------------
-# now we'll be bumping up the embeddings dimensions from 2 to 10
-# and reduce the neurons in the hidden layer to 200
-# and train for 50,000 iterations
+# now we'll be bumping up the embeddings dimensions from 2 to 15
+# and use 300 neurons in the hidden layer
+# and train for 100,000 iterations (3-stage learning rate decay)
 # ------------------------------------------------------------------------------------------------------------------------
 
 emb_dim = 15
 n_hidden = 300
 input_dim = (
     block_size * emb_dim
-)  # must be recomputed, now 3 * 10 = 30 numbers go into the hidden layer
+)  # must be recomputed, now 5 * 15 = 75 numbers go into the hidden layer
 reset_parameters()
 
 # gentler 3-stage learning rate decay: 0.1 -> 0.03 -> 0.01 across 100k steps
@@ -513,7 +513,7 @@ STEP 3: TRAINING LONGER WITH A GENTLER DECAY (100,000 STEPS)
     - Steps 0 to 60,000:   lr = 0.10 (fast initial descent)
     - Steps 60,000 to 85,000: lr = 0.03 (gentle intermediate refinement)
     - Steps 85,000 to 100,000: lr = 0.01 (fine-tuning at the minimum)
-  Saved the loss curve to `makemore/makemore_vid2/train_loss_100k.png`.
+  Saved the loss curve to `makemore/makemore_vid2_mlp/train_loss_100k.png`.
 - Why we did it:
   The loss curve showed that the model was still actively descending at 50,000 steps. Training longer with
   progressive decay squeezes out more performance before the loss plateaus.
