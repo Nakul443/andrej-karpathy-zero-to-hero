@@ -1,3 +1,12 @@
+"""
+PART 3: Neural network bigram model
+Video: TODO(user): timestamp link
+Builds on: part2_nll_loss.py
+New in this part: TODO
+Deliberately NOT done (and why): TODO
+Setup code (names, stoi/itos, N) is repeated from part 1 on purpose, so this file runs on its own.
+"""
+
 from pathlib import Path
 
 import torch
@@ -18,6 +27,8 @@ import torch.nn.functional as F
 #   5. loss: how much probability did the net give to the CORRECT characters?
 #   6. backward pass: find how the loss changes when each weight changes (gradients)
 #   7. update: nudge W a little so the loss goes down
+#   8. repeat steps 4-7 in a loop (gradient descent), with a small penalty on W
+#   9. sample names from the trained network
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -278,6 +289,7 @@ W.data += -0.1 * W.grad
 # The next step is to put sections 4 to 7 in a loop, so W improves many times.
 
 
+# 8. Training loop (gradient descent)
 # gradient descent
 for k in range(100):
     # forward pass
@@ -287,6 +299,7 @@ for k in range(100):
     logits = xenc @ W  # predict log-counts
     counts = logits.exp()  # counts, equivalent to N
     probs = counts / counts.sum(1, keepdim=True)  # probabilities for next character
+    # TODO(user): why the 0.01 * (W**2).mean() penalty (compare with the (N + 1) smoothing in part 2)
     loss = -probs[torch.arange(num_examples), ys].log().mean() + 0.01 * (W**2).mean()
     print(loss.item())
 
@@ -296,30 +309,32 @@ for k in range(100):
 
     # update
     assert W.grad is not None
+    # TODO(user): why the step size is 50 here but 0.1 in section 7
     W.data += -50 * W.grad
 
 
-#-----------------------------------------------------------------------------------------------------------------
+# -----------------------------------------------------------------------------------------------------------------
 
+# 9. Sample names from the trained network
 for i in range(5):
-    
     out = []
     ix = 0
     while True:
-        
         # ------------
         # BEFORE:
         # p = P[ix]
         # ------------
         # NOW:
         xenc = F.one_hot(torch.tensor([ix]), num_classes=num_chars).float()
-        logits = xenc @ W # predict log-counts
-        counts = logits.exp() # counts, equivalent to N
-        p = counts / counts.sum(1, keepdim=True) # probabilities for next character
+        logits = xenc @ W  # predict log-counts
+        counts = logits.exp()  # counts, equivalent to N
+        p = counts / counts.sum(1, keepdim=True)  # probabilities for next character
         # ------------
-        
-        ix = int(torch.multinomial(p, num_samples=1, replacement=True, generator=g).item())
+
+        ix = int(
+            torch.multinomial(p, num_samples=1, replacement=True, generator=g).item()
+        )
         out.append(itos[ix])
         if ix == 0:
             break
-    print(''.join(out))
+    print("".join(out))

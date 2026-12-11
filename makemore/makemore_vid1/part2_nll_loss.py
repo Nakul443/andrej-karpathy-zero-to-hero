@@ -1,3 +1,12 @@
+"""
+PART 2: Negative log likelihood loss
+Video: TODO(user): timestamp link
+Builds on: part1_bigram_counts_and_sampling.py
+New in this part: TODO
+Deliberately NOT done (and why): TODO
+Setup code (names, stoi/itos, N) is repeated from part 1 on purpose, so this file runs on its own.
+"""
+
 # we will calculate the loss
 
 from pathlib import Path

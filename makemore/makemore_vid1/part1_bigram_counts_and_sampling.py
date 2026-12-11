@@ -1,3 +1,11 @@
+"""
+PART 1: Bigram counts and sampling
+Video: TODO(user): timestamp link
+Builds on: nothing (starts here)
+New in this part: TODO
+Deliberately NOT done (and why): TODO
+"""
+
 from pathlib import Path
 
 # import matplotlib.pyplot as plt
@@ -271,6 +279,7 @@ Each name is built one character at a time:
 
 
 P = N.float()  # float copy of the counts; we'll normalize it into probabilities next
+# see keepdim_explained.md (or makemore/keepdim.txt if it was not moved) for why keepdim=True matters here
 P /= P.sum(1, keepdim=True)  # every row inside 'P' now sums to 1
 
 """
