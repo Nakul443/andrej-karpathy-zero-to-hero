@@ -1,12 +1,18 @@
 # Makemore Video 1 notes
 
+| Notes sections | File |
+|---|---|
+| 1-2 | `part1_bigram_counts_and_sampling.py` |
+| 3 | `part2_nll_loss.py` |
+| 4-8 | `part3_nn_bigram.py` |
+
 This folder builds a character-level bigram model, then learns the same kind of model with a neural network.
 
 A bigram is a pair of characters. The model uses the current character to predict the next one.
 
 ## 1. Count character pairs
 
-`part1_character_level_language_model.py` starts by loading the names.
+`part1_bigram_counts_and_sampling.py` starts by loading the names.
 
 - Each name gets `.` at the start and end.
 - The first `.` teaches the model how names start; the last teaches it when to stop.
@@ -48,9 +54,11 @@ The fixed random seed makes the samples repeat across runs.
 This model only looks at one previous character, so the generated names can still look unnatural.
 It cannot use longer patterns, such as the two characters before the next character.
 
+For why keepdim=True is needed when normalizing rows, see keepdim_explained.md.
+
 ## 3. Measure the count model
 
-`part2_loss_functions.py` uses the counts to make a probability matrix `P`.
+`part2_nll_loss.py` uses the counts to make a probability matrix `P`.
 
 It adds 1 to every count before normalizing:
 
@@ -91,7 +99,7 @@ Why take the average:
 
 ## 4. Build training examples for a neural network
 
-`part3_neural_network_bigram_model.py` keeps every bigram as a training example:
+`part3_nn_bigram.py` keeps every bigram as a training example:
 
 - `xs` stores the current character's index
 - `ys` stores the correct next character's index
@@ -147,7 +155,7 @@ Taking the log makes very small probabilities count as a large penalty. The minu
 
 It means the loss gets **much bigger** when the model gives the correct answer a very low probability, instead of growing slowly.
 
-## Two bad predictions
+### Two bad predictions
 
 Say the correct next character is `m`, and two models predict:
 
@@ -172,7 +180,7 @@ Model B: -log(0.001) = 6.9
 
 B's penalty is more than double A's, which matches how much worse B really is.
 
-## The pattern
+### The pattern
 
 As the probability given to the correct answer gets closer to 0, the penalty grows faster and faster:
 
@@ -185,7 +193,7 @@ p = 0.001  → penalty 6.9
 p → 0     → penalty → infinity
 ```
 
-## Why that is useful
+### Why that is useful
 
 During training, the model gets pushed hardest on the examples where it is confidently wrong. A gentle penalty would let it ignore them. A steep one forces it to fix them first.
 

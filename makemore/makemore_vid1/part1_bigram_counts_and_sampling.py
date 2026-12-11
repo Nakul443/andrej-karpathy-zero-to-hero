@@ -1,3 +1,11 @@
+"""
+PART 1: Bigram counts and sampling
+Video: TODO(user): timestamp link
+Builds on: nothing (starts here)
+New in this part: TODO
+Deliberately NOT done (and why): TODO
+"""
+
 from pathlib import Path
 
 # import matplotlib.pyplot as plt
@@ -52,7 +60,9 @@ take the name 'isabella'
 
 b = {}
 for w in words:
-    chs = ["<S>"] + list(w) + ["<E>"]  # '.' marks the start and end of a name
+    chs = (
+        ["<S>"] + list(w) + ["<E>"]
+    )  # '<S>' and '<E>' mark the start and end of a name (replaced by '.' further down)
     for ch1, ch2 in zip(chs, chs[1:]):
         bigram = (ch1, ch2)
         b[bigram] = b.get(bigram, 0) + 1
@@ -121,7 +131,7 @@ for w in words:
 
 """
 when you do print(N[3,3])
-    you get tensor(149, dtype=torch.int32)
+    you get tensor(42, dtype=torch.int32)
 
 so if you need to see .... do .item()
 
@@ -133,7 +143,7 @@ Indexing a tensor returns a 0-dimensional tensor, which prints as tensor(149, dt
 
 # --------------------------------------------------------------------------------------------------------------------
 # The plotting code has been moved to makemore/bigram_plot.py so it doesn't redraw on every run.
-# Run 'python makemore/bigram_plot.py' when you want to regenerate bigram_plot.png.
+# Run 'python makemore/makemore_vid1/bigram_plot.py' when you want to regenerate bigram_plot.png.
 
 # plt.figure(figsize=(16, 16))
 # plt.imshow(N, cmap='Blues')
@@ -259,7 +269,7 @@ print(torch.multinomial(p, num_samples=20, replacement=True, generator=g))
 # ---------------------------------------------------------------------------------------------------------------------------
 
 """
-It generates 10 names.
+It generates 50 names.
 Each name is built one character at a time:
     look up the row for the current character,
     turn it into probabilities,
@@ -269,14 +279,15 @@ Each name is built one character at a time:
 
 
 P = N.float()  # float copy of the counts; we'll normalize it into probabilities next
-P /= P.sum(1, keepdim=True) # every row inside 'P' now sums to 1
+# see keepdim_explained.md (or makemore/keepdim.txt if it was not moved) for why keepdim=True matters here
+P /= P.sum(1, keepdim=True)  # every row inside 'P' now sums to 1
 
-'''
+"""
 P.sum(0, keepdim=True) # adds up each column (collapses the rows), giving a [1, 27] tensor of column totals
 print(P.sum(0, keepdim=True).shape) # output: torch.Size([1,27]), 0 means add down each column (collapse the rows).
 print(P.sum(1, keepdim=True).shape) # output: torch.Size([27,1]), 1 means add across each row (collapse the columns).
 
-'''
+"""
 
 g = torch.Generator().manual_seed(2147483647)
 #  # ix is a standard python int, it'll make lookups easy and clean
@@ -287,7 +298,7 @@ for i in range(50):
     ix = 0
     out = []
     while True:
-        p = P[ix] # slicesout row ix from P (a 1D tensor of length 27)
+        p = P[ix]  # slicesout row ix from P (a 1D tensor of length 27)
         # grabs 27 probabilities for what comes after the current character ix
         # inside this loop will print a 27-element tensor on every single character of all 50 names
         # (one probability for each possible next character, given that the current character index is ix).
@@ -316,4 +327,3 @@ for i in range(50):
 # the bigram output is still noticeably more name-like than that uniform baseline.
 
 # -------------------------------------------------------------------------------------------------------------------
-
