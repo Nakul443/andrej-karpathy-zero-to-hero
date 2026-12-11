@@ -23,7 +23,7 @@ def plot_bigram(N, itos, output_path=None):
 
 
 if __name__ == "__main__":
-    names_file = Path(__file__).resolve().parent / "names.txt"
+    names_file = Path(__file__).resolve().parent.parent / "names.txt"
     with open(names_file, "r") as f:
         words = f.read().splitlines()
 
