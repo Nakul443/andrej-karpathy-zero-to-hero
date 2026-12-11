@@ -1,11 +1,17 @@
+"""
+PART 4: Manual backpropagation
+Video: TODO
+Builds on: part3_chain_rule.py
+New in this part: TODO
+Deliberately NOT done (and why): TODO
+"""
+
 # implementing an example of back propagation in a simple neural network using the micrograd library
 
-from graph_visualisation import draw_dot
+from pathlib import Path
 
-try:
-    from part2_defining_data_structures_objects import Value
-except ImportError:
-    from micrograd.part2_defining_data_structures_objects import Value
+from micrograd.engine import Value
+from micrograd.graph_visualisation import draw_dot
 
 # input x1,x2
 x1 = Value(2.0, label="x1")
@@ -39,9 +45,8 @@ o.label = "o"
 
 """
 
-draw_dot(o, format="svg", rankdir="LR").render(
-    "graph", view=True
-)  # render the graph to a file and open it in the default viewer
+output_path = Path(__file__).parent / "graph"
+draw_dot(o, format="svg", rankdir="LR").render(str(output_path), view=True)
 
 """
 
@@ -57,7 +62,7 @@ draw_dot(o, format="svg", rankdir="LR").render(
 # ---------------------------------------------------------------------------------------------------------------------------------#
 
 # implementation of back propagation in a simple neural network using the micrograd library
-# look at the graph.svg in root directory
+# run this file to generate graph.svg next to it (gitignored)
 
 """
 # 1. first calculate do/do
@@ -80,13 +85,13 @@ do/dn = do/do * do/dn
 n.grad = o.grad * (1 - o.data**2)  # chain rule: (this is n.grad) do/dn = do/do * do/dn
 # n.grad = do/dn
 """
-in your current code:
-    in your file, b = 6.7
+in this code:
+    in this file, b = 6.7
         - n = 0.7
         - o = tanh(n)
         - o = tanh(0.7) = 0.6043677771171635
-        so the local derivative of the tanh operation is: 1 - o**2 = 1 - 0.6043677771171635**2 = 0.635493
-        so the gradient of n is: n.grad = o.grad * (1 - o**2) = 1.0 * 0.635493 = 0.635493
+        so the local derivative of the tanh operation is: 1 - o**2 = 1 - 0.6043677771171635**2 = 0.634740
+        so the gradient of n is: n.grad = o.grad * (1 - o**2) = 1.0 * 0.634740 = 0.634740
 """
 
 

@@ -50,21 +50,23 @@ def draw_dot(root, format="svg", rankdir="LR"):
 
 
 if __name__ == "__main__":
-    import importlib.util
     from pathlib import Path
 
+    from micrograd.engine import Value
+
+    a = Value(2.0, label="a")
+    b = Value(-3.0, label="b")
+    c = Value(10.0, label="c")
+    e = a * b
+    e.label = "e"
+    d = e + c
+    d.label = "d"
+    f = Value(-2.0, label="f")
+    L = d * f
+    L.label = "L"
+
     curr_dir = Path(__file__).parent
-    source_file = curr_dir / "defining_data_structures_objects_part2.py"
-
-    spec = importlib.util.spec_from_file_location(
-        "defining_data_structures_objects_part2", source_file
-    )
-    if spec is not None and spec.loader is not None:
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-
-        # Render to SVG
-        output_path = curr_dir / "computational_graph"
-        dot = draw_dot(mod.L)
-        dot.render(str(output_path), format="svg", cleanup=True)
-        print(f"Graph generated at: {output_path}.svg")
+    output_path = curr_dir / "computational_graph"
+    dot = draw_dot(L)
+    dot.render(str(output_path), format="svg", cleanup=True)
+    print(f"Graph generated at: {output_path}.svg")

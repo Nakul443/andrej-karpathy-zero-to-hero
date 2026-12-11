@@ -1,3 +1,11 @@
+"""
+PART 3: Calculating derivatives and chain rule
+Video: TODO
+Builds on: engine.py
+New in this part: TODO
+Deliberately NOT done (and why): TODO
+"""
+
 # in this file we will visualize the computational graph of a Value object,
 # and see how back propagation works, and how the gradients are calculated and propagated through the graph
 
@@ -10,12 +18,10 @@ to understand how the computational graph is built and how the gradients are cal
 
 # manual code to try and visualize the computational graph of a Value object
 # how back propagation works, and how the gradients are calculated and propagated through the graph
-try:
-    from part2_defining_data_structures_objects import Value
-except ImportError:
-    from micrograd.part2_defining_data_structures_objects import Value
+from micrograd.engine import Value
 
 
+# scratch function, the numerical check is not completed here (h is defined but never applied)
 # dummy function
 def lol():
     h = 0.001
@@ -38,11 +44,11 @@ def lol():
 # you can calculate the gradients of the inputs with respect to the output
 
 """
-so for dL/dd = (L(d+h) - L(d-h)) / (h)
-and for dL/da = (L(a+h) - L(a-h)) / (h)
-and for dL/db = (L(b+h) - L(b-h)) / (h)
-and for dL/dc = (L(c+h) - L(c-h)) / (h)
-and for dL/df = (L(f+h) - L(f-h)) / (h)
+so for dL/dd = (L(d+h) - L(d)) / h
+and for dL/da = (L(a+h) - L(a)) / h
+and for dL/db = (L(b+h) - L(b)) / h
+and for dL/dc = (L(c+h) - L(c)) / h
+and for dL/df = (L(f+h) - L(f)) / h
 """
 
 

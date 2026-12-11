@@ -1,9 +1,18 @@
+"""
+PART 6: PyTorch cross-check
+Video: TODO
+Builds on: part5_auto_backprop.py
+New in this part: TODO
+Deliberately NOT done (and why): TODO
+"""
+
 import torch
 
 x1 = torch.tensor([2.0], dtype=torch.float64, requires_grad=True)
 x2 = torch.tensor([0.0], dtype=torch.float64, requires_grad=True)
 w1 = torch.tensor([-3.0], dtype=torch.float64, requires_grad=True)
 w2 = torch.tensor([1.0], dtype=torch.float64, requires_grad=True)
+# TODO(user): why b changed from 6.7 (part 4)
 b  = torch.tensor([6.8813735870195432], dtype=torch.float64, requires_grad=True)
 
 n = x1*w1 + x2*w2 + b

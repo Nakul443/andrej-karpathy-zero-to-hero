@@ -1,4 +1,12 @@
 """
+PART 2: Value engine and computational graph
+Video: TODO
+Builds on: part1_derivatives.py
+New in this part: TODO
+Deliberately NOT done (and why): TODO
+"""
+
+"""
 We created class 'value' cuz:
     Once c is calculated, Python retains no memory of:
 
@@ -51,53 +59,9 @@ class Value:
     def __repr__(self):
         return f"Value(data={self.data})"
 
-    # __rmul__ makes 2 * a work by flipping it to a * 2, since Python can’t multiply an int by a Value on its own.
-    def __rmul__(self, other):
-        return self * other
-    
-    
-
-    # power function
-    def __pow__(self, other):
-        assert isinstance(other, (int, float)), "only supporting int/float powers for now"
-        out = Value(self.data**other, (self,), f'**{other}')
-
-        def _backward():
-            # derivative of d(f(x)^a)/dx
-            # multiplication with out.grad is the chain rule
-            self.grad += other * (self.data**(other-1)) * out.grad
-        out._backward = _backward
-        return out
-
-    # a * b = a * (1/b) = a * (b**-1)
-    def __truediv__(self, other):
-        return self * other**-1
-
-    def __neg__(self):
-        return self * -1
-
-    def __sub__(self, other):
-        return self + (-other)
-
-    def __radd__(self, other):
-        return self + other
-
-    # It’s a building block.
-    # Later you can write tanh as (e^(2x) - 1) / (e^(2x) + 1) using only exp, +, * and division,
-    # and backprop would still work without a dedicated tanh _backward.
-    def exp(self):
-        x = self.data
-        out = Value(math.exp(x), (self,), 'exp')
-
-        def _backward():
-            self.grad += out.data * out.grad # cuz d/d(e^x) = e^x = out.data
-            # do/dx (which is self grad here) = do/d(out) * d(out)/dx = out.grad * out.data
-
-        out._backward = _backward
-        return out
-
+    # added in part 2: __add__
     def __add__(self, other):
-        other = other if isinstance(other,Value) else Value(other)
+        other = other if isinstance(other, Value) else Value(other)
         # adding children to the _children set so that we can backpropagate through the computational graph later on
         out = Value(
             self.data + other.data,
@@ -113,7 +77,7 @@ class Value:
             Apply the chain rule:
                 do/d(other) = do/d(out) * d(out)/d(other)
                             =  out.grad * 1.0
-                which is the line you asked about:
+                which is the line:
                     other.grad = 1.0 * out.grad
             """
 
@@ -121,8 +85,9 @@ class Value:
         return out
         # this return will cause __init__ to be called, which will create a new Value object with the data attribute set to the sum of the data attributes of self and other, and the _children attribute set to a tuple containing self and other, and the _op attribute set to '+'.
 
+    # added in part 2: __mul__
     def __mul__(self, other):
-        other = other if isinstance(other,Value) else Value(other)
+        other = other if isinstance(other, Value) else Value(other)
         # adding children to the _children set so that we can backpropagate through the computational graph later on
         out = Value(
             self.data * other.data,
@@ -138,6 +103,7 @@ class Value:
         out._backward = _backward
         return out
 
+    # added in part 4: tanh
     def tanh(self):
         # implementation of the tanh activation function: tanh(x) = (e^(2x) - 1) / (e^(2x) + 1)
         x = self.data
@@ -171,43 +137,95 @@ class Value:
         for node in reversed(topo):
             node._backward()
 
+    # added in part 5: __pow__
+    # power function
+    def __pow__(self, other):
+        assert isinstance(other, (int, float)), (
+            "only supporting int/float powers for now"
+        )
+        out = Value(self.data**other, (self,), f"**{other}")
 
-a = Value(2.0, label="a")
-b = Value(-3.0, label="b")
-c = Value(10.0, label="c")
-e = a * b
-e.label = "e"
-d = e + c
-d.label = "d"
-f = Value(-2.0, label="f")
-L = d * f
-L.label = "L"  # output of the graph
+        def _backward():
+            # derivative of d(f(x)^a)/dx
+            # multiplication with out.grad is the chain rule
+            self.grad += other * (self.data ** (other - 1)) * out.grad
+
+        out._backward = _backward
+        return out
+
+    # added in part 5: __neg__
+    def __neg__(self):
+        return self * -1
+
+    # added in part 5: __sub__
+    def __sub__(self, other):
+        return self + (-other)
+
+    # added in part 5: __truediv__
+    # a * b = a * (1/b) = a * (b**-1)
+    def __truediv__(self, other):
+        return self * other**-1
+
+    # added in part 5: exp
+    # It’s a building block.
+    # Later you can write tanh as (e^(2x) - 1) / (e^(2x) + 1) using only exp, +, * and division,
+    # and backprop would still work without a dedicated tanh _backward.
+    def exp(self):
+        x = self.data
+        out = Value(math.exp(x), (self,), "exp")
+
+        def _backward():
+            self.grad += out.data * out.grad  # cuz d/d(e^x) = e^x = out.data
+            # do/dx (which is self grad here) = do/d(out) * d(out)/dx = out.grad * out.data
+
+        out._backward = _backward
+        return out
+
+    # added in part 5: __radd__
+    def __radd__(self, other):
+        return self + other
+
+    # added in part 5: __rmul__
+    # __rmul__ makes 2 * a work by flipping it to a * 2, since Python can’t multiply an int by a Value on its own.
+    def __rmul__(self, other):
+        return self * other
 
 
-# print(a+b) # this will raise an error because we haven't defined how to add two Value objects together yet
-# # internally python will call, a.__add__(b), which will return a new Value object with the data attribute set to the sum of the data attributes of a and b, which is -1.0
+if __name__ == "__main__":
+    a = Value(2.0, label="a")
+    b = Value(-3.0, label="b")
+    c = Value(10.0, label="c")
+    e = a * b
+    e.label = "e"
+    d = e + c
+    d.label = "d"
+    f = Value(-2.0, label="f")
+    L = d * f
+    L.label = "L"  # output of the graph
 
-# print((a*b)+c)
-# # internally python will call, (a.__mul__(b)).__add__(c)
+    # print(a+b) # this will raise an error because we haven't defined how to add two Value objects together yet
+    # # internally python will call, a.__add__(b), which will return a new Value object with the data attribute set to the sum of the data attributes of a and b, which is -1.0
 
-# print(
-#     d._prev
-# )  # this will print the set of Value objects that were used to create d, which is {a, b, c}
-# print(d._op)  # this will print the operation that was used to create d, which is +
-"""
-d  (+)
-├── temp (*)      <- d._prev contains this
-│   ├── a
-│   └── b         <- temp._prev contains these
-└── c
+    # print((a*b)+c)
+    # # internally python will call, (a.__mul__(b)).__add__(c)
 
-Quick way to see it
+    # print(
+    #     d._prev
+    # )  # this will print the set of Value objects that were used to create d, which is {a, b, c}
+    # print(d._op)  # this will print the operation that was used to create d, which is +
+    """
+    d  (+)
+    ├── temp (*)      <- d._prev contains this
+    │   ├── a
+    │   └── b         <- temp._prev contains these
+    └── c
 
-print(d._prev)         # {Value(data=-6.0), Value(data=10.0)}
-print(d._op)           # +
-for child in d._prev:
-    print(child, child._op, child._prev)
-"""
+    Quick way to see it
 
+    print(d._prev)         # {Value(data=-6.0), Value(data=10.0)}
+    print(d._op)           # +
+    for child in d._prev:
+        print(child, child._op, child._prev)
+    """
 
-# --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------#
+    # --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------#

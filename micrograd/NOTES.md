@@ -2,6 +2,20 @@
 
 ## Micrograd project notes
 
+| Notes sections | File |
+|---|---|
+| 1 | `part1_derivatives.py` |
+| 2-6, 19 | `engine.py` |
+| 7-9 | `part3_chain_rule.py` |
+| 10 | `graph_visualisation.py` |
+| 11-13 | `part4_manual_backprop.py` |
+| 14-16 | transition from part 4 to part 5 |
+| 17-18 | summary |
+| 20-21 | `part5_auto_backprop.py` |
+| 22 | `part6_pytorch_crosscheck.py` |
+| 23 | `nn.py` |
+| 24-26 | `part7_mlp_loss_and_training.py` |
+
 This project learns one idea step by step: a number should keep information about how it was calculated and how it affects the final output.
 
 This is the basic idea behind an autograd engine. Autograd means automatic calculation of derivatives.
@@ -394,7 +408,7 @@ The code stores:
 
 ```python
 def _backward():
-    self.grad = (1 - t**2) * out.grad
+    self.grad += (1 - t**2) * out.grad
 ```
 
 Using the chain rule:
@@ -629,7 +643,7 @@ dL/da = (L(a + h) - L(a - h)) / (2h)
 The code comments show the smaller one-sided form:
 
 ```python
-f(x + h) - f(x) / h
+(f(x + h) - f(x)) / h
 ```
 
 Both describe a numerical derivative. Backpropagation calculates the same derivatives analytically.
@@ -1021,14 +1035,16 @@ When tanh creates an output:
 
 ```python
 def _backward():
-    self.grad = (1 - t**2) * out.grad
+    self.grad += (1 - t**2) * out.grad
 ```
 
 The tanh input receives `(1 - tanh(x)^2)` times the gradient reaching tanh.
 
 ## 15. Current manual backward calls
 
-In `automating_back_propagation_part5.py`, the backward pass is now called by operations:
+(Earlier stage. The current part5 file calls o.backward(), see section 20.)
+
+In `part5_auto_backprop.py`, the backward pass is now called by operations:
 
 ```python
 o.grad = 1.0
