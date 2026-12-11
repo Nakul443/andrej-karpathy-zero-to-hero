@@ -282,7 +282,7 @@ W.data += -0.1 * W.grad
 for k in range(100):
     # forward pass
     xenc = F.one_hot(
-        xs, num_classes=27
+        xs, num_classes=num_chars
     ).float()  # input to the network: one-hot encoding
     logits = xenc @ W  # predict log-counts
     counts = logits.exp()  # counts, equivalent to N
@@ -312,7 +312,7 @@ for i in range(5):
         # p = P[ix]
         # ------------
         # NOW:
-        xenc = F.one_hot(torch.tensor([ix]), num_classes=27).float()
+        xenc = F.one_hot(torch.tensor([ix]), num_classes=num_chars).float()
         logits = xenc @ W # predict log-counts
         counts = logits.exp() # counts, equivalent to N
         p = counts / counts.sum(1, keepdim=True) # probabilities for next character
