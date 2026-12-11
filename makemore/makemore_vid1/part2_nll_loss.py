@@ -137,7 +137,7 @@ for w in words[:3]:
         prob = P[ix1, ix2]
         # how likely does the model think that ix2 follows ix1
         # Looks up the entry at row ix1 (given current character ch1) and column ix2 (next character ch2)
-        # in your normalized probability matrix P.
+        # in the normalized probability matrix P.
         # That value is P(ch2 | ch1) the probability that ch2 follows ch1.
 
         logprob = torch.log(prob)
