@@ -1,5 +1,5 @@
 """
-PART N: multi-layer perceptron complete lecture
+REFERENCE: multi-layer perceptron complete lecture (single-file version)
 Video: TODO(user): timestamp link
 Reading order: mlp_data.py -> part1_mlp_building_net.py -> part2_mlp_train.py
 TODO(user): confirm whether this is the original single-file version that mlp_data.py, part1 and part2 were split from

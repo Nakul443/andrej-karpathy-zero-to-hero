@@ -1,5 +1,5 @@
 """
-PART 7 (nn): Neural network components
+SHARED MODULE: Neural network components (Neuron, Layer, MLP)
 Video: TODO
 Builds on: engine.py
 New in this part: TODO

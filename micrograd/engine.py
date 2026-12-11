@@ -1,5 +1,5 @@
 """
-PART 2: Value engine and computational graph
+SHARED MODULE: Value engine and computational graph autograd
 Video: TODO
 Builds on: part1_derivatives.py
 New in this part: TODO
