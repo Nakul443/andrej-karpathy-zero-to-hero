@@ -36,4 +36,5 @@ bn_update_to_data_ratio.png
 loss_curve.png
 
 # extra
-Instruction.md
+instruction*.md
+Instruction*.md
