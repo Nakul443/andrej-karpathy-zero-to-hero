@@ -164,7 +164,7 @@ hpreact = embcat @ W1 + b1
 # print(hpreact.std(0, keepdim=True))
 
 # subtract the mean and divide by the standard deviation (not by the mean!)
-hpreact = (hpreact - hpreact.mean(0, keepdim=True)) / hpreact.std(0, keepdim=True)
+hpreact = (hpreact - hpreact.mean(0, keepdim=True)) / (hpreact.std(0, keepdim=True) + 1e-5)
 
 """
 we are basically normalizing the batches (32 examples in this case)
@@ -299,7 +299,7 @@ bnbias = torch.zeros((1, n_hidden))
 # (at the start bngain = 1 and bnbias = 0, so this gives the same numbers as the plain normalization above)
 hpreact = embcat @ W1 + b1
 hpreact = (
-    bngain * (hpreact - hpreact.mean(0, keepdim=True)) / hpreact.std(0, keepdim=True)
+    bngain * (hpreact - hpreact.mean(0, keepdim=True)) / (hpreact.std(0, keepdim=True) + 1e-5)
     + bnbias
 )
 
@@ -394,7 +394,7 @@ if train_model:
         # hpreact = bngain * (hpreact - hpreact.mean(0, keepdim=True)) / hpreact.std(0, keepdim=True) + bnbias
         bnmeani = hpreact.mean(0, keepdim=True)  # current mini-batch mean
         bnstdi = hpreact.std(0, keepdim=True)  # current mini-batch standard deviation
-        hpreact = bngain * (hpreact - bnmeani) / bnstdi + bnbias
+        hpreact = bngain * (hpreact - bnmeani) / (bnstdi + 1e-5) + bnbias
         with torch.no_grad():
             bnmean_running = 0.999 * bnmean_running + 0.001 * bnmeani
             bnstd_running = 0.999 * bnstd_running + 0.001 * bnstdi
