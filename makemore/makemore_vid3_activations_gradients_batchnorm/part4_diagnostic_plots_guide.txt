@@ -6,7 +6,7 @@ A Beginner-Friendly Reference Guide (Makemore MLP & BatchNorm Walkthrough)
 When building deep neural networks, inspecting raw loss numbers alone doesn't tell you WHY a network 
 fails to learn. By running diagnostic steps and plotting four distributions, you can 
 x-ray your network to see whether information flows forward cleanly, whether gradients flow backward 
-effectively, and whether weight updates are well-calibrated both at step 0 and over time.
+effectively, and whether weight updates are well-calibrated both early in training and over time.
 
 
 ====================================================================================================
@@ -71,7 +71,7 @@ What an Ideal Graph Looks Like:
 - The 3 Key Target Numbers:
   * mean ≈ 0.00 (inputs are treated symmetrically; no arbitrary bias direction).
   * std ≈ 0.60 to 0.70 (standard deviation is stable from layer 1 to layer 9).
-  * saturated (|t| > 0.97) ≈ 3% to 8% (at most < 15% in layer 1). Over 90% of neurons stay in the 
+  * saturated (|t| > 0.97) ≈ 3% to 8% (about 20% in layer 1). Over 90% of neurons (layers 3 to 9) stay in the 
     active curved region of tanh where gradients can flow.
 
 Signs of Problems:
@@ -189,7 +189,7 @@ Saved as: update_to_data_ratio.png
 What to Look For:
 -----------------
 Check whether the learning rate maintains safe, properly sized parameter updates throughout training 
-(across 1,000 steps), rather than inspecting only step 0.
+(across 1,000 steps), rather than inspecting only a single step.
 
 In code, we track:
     ud.append([((lr * p.grad.std()) / p.data.std()).log10().item() for p in parameters])
@@ -262,7 +262,7 @@ learn?"                                                              (fix Graph 
 "Is training unstable, NaN, or     Graph 2 & Graph 3                 Lower the learning rate; reduce initial 
 exploding at step 0?"                                                weight scale; scale down final layer logits.
 
-"Are weight updates too slow or    Graph 3 (p.grad step 0)           Adjust learning rate until the effective 
+"Are weight updates too slow or    Graph 3 (p.grad, last step)       Adjust learning rate until the effective 
 too violent over training?"        & Graph 4 (ud over time)          update step hovers around ~ -3.0 (1e-3).
 
 "Is the model overfitting or       Train vs. Validation Loss         If train loss << val loss: increase batch 
@@ -274,9 +274,9 @@ underfitting?"                     Curve                             size, add r
 
 Golden Checklist for Clean Experimentation:
 1. Change exactly ONE hyperparameter at a time (e.g., change only the gain, or only the learning rate).
-2. Keep the random seed fixed (torch.manual_seed(2147483647)) so differences reflect your hyperparameter change, 
+2. Keep the random seed fixed (torch.Generator().manual_seed(2147483647)) so differences reflect your hyperparameter change, 
    not random luck.
-3. Inspect step 0 diagnostics (Graphs 1, 2, 3) before running 100k+ steps to catch broken initializations early.
+3. Inspect early-training diagnostics (Graphs 1, 2, 3, taken at the last of the first 1,001 steps) before running 100k+ steps to catch broken initializations early.
 4. Inspect Graph 4 (ud over time) over the first ~1,000 steps to ensure the learning rate stays in the -3.0 sweet spot.
 5. Always judge final success on validation/dev loss, not training loss alone.
 ====================================================================================================

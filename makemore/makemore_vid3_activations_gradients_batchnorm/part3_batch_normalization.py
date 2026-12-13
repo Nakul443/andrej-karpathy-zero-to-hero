@@ -160,11 +160,13 @@ hpreact = embcat @ W1 + b1
 # print(hpreact.shape)  # [32,200]
 # print(hpreact.mean(0, keepdim=True).shape)  # calculating across the 0th dimension, [1,200]
 
-# calculates how spread out each of the 200 neuron pre-activations is across the 32 examples in your batch
+# calculates how spread out each of the 200 neuron pre-activations is across the 32 examples in the batch
 # print(hpreact.std(0, keepdim=True))
 
 # subtract the mean and divide by the standard deviation (not by the mean!)
-hpreact = (hpreact - hpreact.mean(0, keepdim=True)) / (hpreact.std(0, keepdim=True) + 1e-5)
+hpreact = (hpreact - hpreact.mean(0, keepdim=True)) / (
+    hpreact.std(0, keepdim=True) + 1e-5
+)
 
 """
 we are basically normalizing the batches (32 examples in this case)
@@ -299,7 +301,9 @@ bnbias = torch.zeros((1, n_hidden))
 # (at the start bngain = 1 and bnbias = 0, so this gives the same numbers as the plain normalization above)
 hpreact = embcat @ W1 + b1
 hpreact = (
-    bngain * (hpreact - hpreact.mean(0, keepdim=True)) / (hpreact.std(0, keepdim=True) + 1e-5)
+    bngain
+    * (hpreact - hpreact.mean(0, keepdim=True))
+    / (hpreact.std(0, keepdim=True) + 1e-5)
     + bnbias
 )
 
@@ -336,7 +340,7 @@ bnmean_running = torch.zeros((1, n_hidden))
 bnstd_running = torch.ones((1, n_hidden))
 
 """
-During training, your model checks the average (`bnmean_running`) and spread (`bnstd_running`) of each tiny 32-row batch.
+During training, the model computes the average (`bnmeani`) and spread (`bnstdi`) of each tiny 32-row batch.
 Because 32 examples is small, those numbers jump around from step to step.
 
 `bnmean_running` and `bnstd_running` keep a **smooth running average** of those numbers
@@ -368,14 +372,13 @@ train_model = False  # set to True to train (200,000 steps, takes a few minutes)
 
 if train_model:
     for i in range(max_steps):
-
         # minibatch construct
 
         # ix: it is a 1D tensor of randomly chosen row indices used to grab a mini-batch of examples from the dataset
         # Xtr.shape[0]: give size of the 0th dimension (the number of rows), 182625 in this case
         ix = torch.randint(0, Xtr.shape[0], (batch_size,), generator=g)
         # ix.shape: torch.Size([32]), cuz batch_size is 32
-            # each of these 32 numbers is a randomly chosen row index b/w 0 and 182624
+        # each of these 32 numbers is a randomly chosen row index b/w 0 and 182624
 
         # Xb is input
         # Yb is the target

@@ -95,7 +95,7 @@ class Linear:
 class BatchNorm1d:
     # dim - number of dimensions
     # momentum - controls how fast running buffers update
-    # (0.1 here means 90% old + 10% new batch, unlike the 0.001 rate in your earlier snippet).
+    # (0.1 here means 90% old + 10% new batch, unlike the 0.001 rate in the part 3 code).
     # self.training = True switches between training mode (use current batch stats)
     # and evaluation/inference mode (use saved running stats).
     def __init__(self, dim, eps=1e-5, momentum=0.1):
@@ -267,7 +267,7 @@ At step 0, the network has seen zero data—it is guessing purely by random luck
   Loss = -ln(P(correct) = -ln(10^-7) = approx 16.1
 * This causes the initial loss to blow up to around 15 to 25+
 
-In your training curve, this creates the classic **"hockey stick"**:
+In the training curve, this creates the classic **"hockey stick"**:
     a massive vertical spike at step 0,
     followed by thousands of wasted iterations where the network isn't learning language patterns
     it is just struggling to squash down those oversized output weights.
@@ -403,12 +403,13 @@ for p in parameters:
     p.requires_grad = True
 
 # --------------------------------------------------------------------------------------------------
-# 6. Single Forward & Backward Diagnostic Step (at step 0)
+# 6. Diagnostic Training Loop (first 1,001 steps)
 # --------------------------------------------------------------------------------------------------
-# Note: Instead of running 200,000 steps to train the network, we intentionally run exactly 1 step
-# (with a break at the end) and call layer.out.retain_grad().
+# Note: Instead of running 200,000 steps to train the network, we run only the first 1,001 steps
+# (the loop breaks at i >= 1000) and call layer.out.retain_grad().
 # This allows us to inspect the health of activations (layer.out) and gradients (layer.out.grad, p.grad)
-# at the very start of training before any weights are altered.
+# early in training. The activation and gradient plots below show the LAST step run (i = 1000);
+# the update-to-data plot covers all 1,001 steps.
 
 max_steps = 200000
 batch_size = 32
@@ -455,7 +456,7 @@ for i in range(max_steps):
         )
 
     if i >= 1000:
-        break  # deliberately break after step 0 so we can inspect initial activations and gradients
+        break  # deliberately break after the first 1,001 steps so we can inspect early activations and gradients (instead of training for 200,000 steps)
 
 
 # --------------------------------------------------------------------------------------------------
@@ -544,10 +545,10 @@ layer 9 (      Tanh): mean -0.02, std 0.66, saturated: 6.12%
      the spread remains completely stable.
    - The signal neither vanishes (collapsing to 0.0) nor explodes (slamming into 1.0).
 
-3. **`saturated: 5% to 8%` (Gradients Stay Alive):**
+3. **`saturated: about 5% to 8%` in layers 3 to 9, about 20% in layer 1 (Gradients Stay Alive):**
    - A neuron is saturated when $|t| > 0.97$.
    - When $|t| > 0.97$, the local derivative $1 - t^2 \approx 0.0$, which destroys the backward gradient.
-   - Here, only ~6% of activations are in the saturated tails; over 90% of neurons operate in the active curved region.
+   - Here, only ~6% of activations in layers 3 to 9 are in the saturated tails (about 20% in layer 1); over 90% of neurons in those layers operate in the active curved region.
 
 ---
 
@@ -615,7 +616,7 @@ r"""
 Diagnostic 2 Analysis:
 
 The plot `gradient_distribution.png` displays the probability density of gradients (`layer.out.grad`)
-flowing backward through each `Tanh` layer after a single forward and backward pass.
+flowing backward through each `Tanh` layer on the last step of the loop (i = 1000).
 
 In the forward pass, activations travel: layer 1 -> 3 -> 5 -> 7 -> 9.
 In the backward pass, gradients travel in reverse: layer 9 -> 7 -> 5 -> 3 -> 1.
@@ -650,8 +651,8 @@ layer 9 (      Tanh): mean -0.000014, std 3.054035e-04
 ---
 
 ### Summary:
-Just as Diagnostic 1 proved your network has a healthy **forward pass**,
-Diagnostic 2 proves your network has an equally healthy **backward pass**.
+Just as Diagnostic 1 proved the network has a healthy **forward pass**,
+Diagnostic 2 proves the network has an equally healthy **backward pass**.
 """
 
 
@@ -668,7 +669,7 @@ AIM OF THIS HISTOGRAM:
    - Goldilocks zone (~1e-3 / 0.1% to 1%): weights take steady, non-destructive downhill steps.
 2. Verify why the output layer is an outlier:
    - The last layer was scaled down (* 0.1) to prevent confident wrong guesses, making the loss surface steep
-     with respect to its weights, so its update ratio (~2.33) is naturally ~20x larger.
+     with respect to its weights, so its gradient std is ~20x larger and its grad:data ratio (~2.33) is hundreds of times larger.
 
 Summary in one line:
 "Are the weight updates sized properly so the optimizer can train stably without destroying the weights?"
@@ -706,7 +707,7 @@ r"""
 Diagnostic 3 Analysis:
 
 This plot displays the gradient distributions of the 2D weight matrices (`p.grad` for each linear layer
-and the embedding table C) right at step 0.
+and the embedding table C) on the last step of the loop (i = 1000).
 
 Terminal Output:
 ```text
@@ -738,7 +739,7 @@ Look at the pink curve (`11 (100, 27)`, the output layer):
 ---
 
 ### 2. The Spikes in the Middle: Hidden Layers are Well-Behaved
-Now look at all the other layers (layers 0 through 9: blue, orange, green, red, purple, brown):
+Now look at all the other layers (parameters 0 through 9: blue, orange, green, red, purple, brown):
 - Packed into a sharp needle right around **`0.0`** (spanning roughly -0.005 to +0.005).
 - Their gradient standard deviations are in harmony:
   - `30, 100`: `1.21e-3`

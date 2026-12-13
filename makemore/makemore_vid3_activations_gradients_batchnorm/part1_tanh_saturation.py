@@ -295,12 +295,14 @@ from then on no example in the data ever activates it
 and since it never activates, it never gets a gradient to fix itself
 imagine it kind of like permanent brain damage
 
-(data manifold = the region of input space where your real data actually lives.
+(data manifold = the region of input space where the real data actually lives.
 a neuron only learns from the examples that activate it, so a neuron whose active region
 no longer overlaps with where the real data is gets no more training.)
 
-tanh is a bit different: a saturated tanh neuron has a gradient that is tiny but usually not exactly 0,
-so it learns extremely slowly, instead of being dead forever like a ReLU neuron
+tanh is less abrupt: as the input moves into the flat tail, the gradient shrinks smoothly
+(0.07 at input 2, 0.0002 at input 5), so the neuron learns slower and slower
+but if the input gets far enough (about 10 or more in float32) the gradient becomes exactly 0,
+so a tanh neuron can die too, just more gradually than a ReLU one
 '''
 
 
@@ -351,7 +353,7 @@ A neuron with a zero gradient on every example can't be taught anything.
 ## Step 3: a worked example
 
 Take one neuron with one input: `out = ReLU(w·x + b)`.
-Suppose your real data has `x` values of 1, 2, and 3, and the neuron starts at `w = 1, b = 0`:
+Suppose the real data has `x` values of 1, 2, and 3, and the neuron starts at `w = 1, b = 0`:
 
 ```
 x = 1,2,3  →  w·x + b = 1,2,3  →  out = 1,2,3   (gradient 1, it learns)
@@ -375,9 +377,9 @@ The neuron would only switch on for `x` bigger than 50, but no real example has 
 
 ## Step 4: what "data manifold" means here
 
-It just means **where your real data lives**.
+It just means **where the real data lives**.
 Here that's `x` between 1 and 3.
-Your data doesn't cover all possible numbers, only a small region.
+The data doesn't cover all possible numbers, only a small region.
 
 The neuron was knocked **off the data manifold**:
 its "on" region (`x > 50`) no longer overlaps with where the real data is.
@@ -396,15 +398,9 @@ A neuron can die in two ways:
 ## How tanh differs
 
 tanh doesn't have a hard "0 for negative" rule.
-When saturated, its gradient shrinks smoothly, as in the table I showed earlier.
-I need to correct my wording in the comment, though.
-I wrote that the tanh gradient is "usually not exactly 0", and I just checked that in float32:
-- At input 5, the gradient is about 0.0002 (tiny but nonzero).
-- At input 10 and beyond, it is **exactly 0**.
-
-Your untouched `hpreact` reached values around ±15,
-so some of those tanh units really had a zero gradient on those examples.
-A better version of the last paragraph is:
+When saturated, its gradient shrinks smoothly, as in the table above.
+Correction: the tanh gradient is not always nonzero. At input 5 it is about 0.0002 (tiny but nonzero), but at input 10 and beyond it is exactly 0 in float32.
+Untouched `hpreact` reached values around ±15, so some of those tanh units really had an exact zero gradient on those examples:
 
     ```python
     # tanh is less abrupt: as the input moves into the flat tail, the gradient shrinks smoothly
@@ -413,10 +409,10 @@ A better version of the last paragraph is:
     # so a tanh neuron can die too, just more gradually than a ReLU one
     ```
 
-## Why this matters for your code
+## Why this matters for this code
 
 This section is a **warning about what can go wrong**.
-Your saturated tanh problem is the milder version of it:
+The saturated tanh problem here is the milder version of it:
 lots of neurons close to stuck, not many fully dead.
 Reducing the learning rate, scaling the initial weights,
 and (soon) batch norm are all ways to keep neurons in the zone where gradients are alive.
@@ -472,8 +468,8 @@ A ReLU neuron that lands there is dead, as in the earlier example.
     Real neurons can die from much smaller shifts.
     Anything that makes `w·x + b` negative for all examples is enough.
 
-- **This isn't a danger in your current model.**
-    You use tanh, and your learning rate of 0.1 is in the safe range.
+- **This isn't a danger in this model.**
+    This model uses tanh, and a learning rate of 0.1 is in the safe range.
     The learning rate search showed this: near 1.0 the loss shot up.
     That's the same overshooting problem, just spread across the whole network.
 '''
