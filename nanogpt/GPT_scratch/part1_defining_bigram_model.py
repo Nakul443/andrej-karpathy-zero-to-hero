@@ -242,6 +242,66 @@ class Block(nn.Module):
         return x
 
 
+class BatchNorm1d:
+    # dim - number of dimensions
+    # momentum - controls how fast running buffers update
+    # (0.1 here means 90% old + 10% new batch, unlike the 0.001 rate in your earlier snippet).
+    # self.training = True switches between training mode (use current batch stats)
+    # and evaluation/inference mode (use saved running stats).
+    def __init__(self, dim, eps=1e-5, momentum=0.1):
+        self.eps = eps
+        self.momentum = momentum
+        self.training = True
+
+        # parameters (trained with backprop)
+        self.gamma = torch.ones(
+            dim
+        )  # gain/scale (multiplier) : matching bngain from part3
+        self.beta = torch.zeros(dim)  # bias : matching bnbias from part3
+
+        """
+        Why Moving Averages Don't Need Gradients (With Example):
+
+        - Gradient descent updates parameters like weights, gamma, and beta to reduce the loss (loss.backward()).
+        - Moving averages (running_mean and running_var) do not appear inside the loss formula;
+          they are just a running summary of batch statistics for evaluation/inference.
+        - If PyTorch tracked gradients on running_mean and running_var, two problems happen:
+            1. PyTorch builds an unnecessary computation graph across training steps, wasting memory and compute.
+            2. You have no loss gradient telling running_mean how to reduce loss—it is updated by a fixed formula, not backpropagation.
+        """
+
+        # buffers (trained with a running 'momentum update')
+        # store moving averages without needing gradients
+        self.running_mean = torch.zeros(dim)
+        self.running_var = torch.ones(dim)
+
+    def __call__(self, x):
+        # calculate the forward pass
+        if self.training:
+            xmean = x.mean(0, keepdim=True)  # batch mean
+            xvar = x.var(0, keepdim=True, unbiased=True)  # batch variance
+        else:
+            xmean = self.running_mean
+            xvar = self.running_var
+
+        # normalize to unit variance
+        xhat = (x - xmean) / torch.sqrt(xvar + self.eps)  # the normalized value
+        self.out = self.gamma * xhat + self.beta  # shifts the center
+
+        # update the buffers
+        if self.training:
+            with torch.no_grad():
+                self.running_mean = (
+                    1 - self.momentum
+                ) * self.running_mean + self.momentum * xmean
+                self.running_var = (
+                    1 - self.momentum
+                ) * self.running_var + self.momentum * xvar
+        return self.out
+
+    def parameters(self):
+        return [self.gamma, self.beta]
+
 class BigramLanguageModel(nn.Module):
     def __init__(self, vocab_size):
         super().__init__()
@@ -401,7 +461,6 @@ class BigramLanguageModel(nn.Module):
 # what the head class does
 # -----------------------------------------------------------------------------------------------------------------------------
 
-
 class Head(nn.Module):
     """one head of self-attention"""
 
@@ -435,3 +494,33 @@ class Head(nn.Module):
 
 m = BigramLanguageModel(vocab_size)
 logits, loss = m(xb, yb)
+
+
+#--------------------------------------------------------------------------------------------------------------------
+
+# Raw Text & Char Tokenizer (stoi/itos) 
+# →
+# → Batching & Shifted Targets (xb, yb) 
+# →
+# → Baseline Bigram Table (Direct Token Lookup) 
+# →
+# → Token Embeddings + Position Embeddings (tok_emb + pos_emb) 
+# →
+# → Causal Masking Math Trick (tril with -inf + Softmax) 
+# →
+# → Single-Head Self-Attention (Head: Q, K, V scaled dot-product) 
+# →
+# → Multi-Head Self-Attention (MultiHeadAttention: Parallel Heads + Projection) 
+# →
+# → Feed-Forward Network (FeedForward: Per-token 4x MLP) 
+# →
+# → Residual / Skip Connections (x = x + ...) 
+# →
+# → Transformer Block (Block: Attention + FeedForward + Residuals) 
+# →
+# → Deep Transformer (Stacked Blocks) 
+# →
+# → LM Head Classifier 
+# →
+# → Cross-Entropy Loss / Autoregressive Sampling
+# adding batchnorm layer
