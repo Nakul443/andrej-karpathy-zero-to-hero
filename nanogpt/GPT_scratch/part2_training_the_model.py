@@ -8,6 +8,7 @@ import torch
 from part1_defining_bigram_model import (
     BigramLanguageModel,
     decode,
+    device,
     get_batch,
     vocab_size,
 )
@@ -16,6 +17,7 @@ from part1_defining_bigram_model import (
 # 1. Instantiate the model
 # ------------------------------------------------------------------------------------------------------
 m = BigramLanguageModel(vocab_size)
+m = m.to(device)
 
 # Create a PyTorch optimizer (AdamW)
 # we used gradient descent previously
@@ -26,10 +28,29 @@ optimizer = torch.optim.AdamW(m.parameters(), lr=1e-3)
 # ------------------------------------------------------------------------------------------------------
 batch_size = 32
 max_steps = 10000
+eval_interval = 500
+eval_iters = 200
+
+
+@torch.no_grad()
+def estimate_loss():
+    m.eval()
+    losses = {}
+    for split in ("train", "val"):
+        split_losses = torch.zeros(eval_iters)
+        for k in range(eval_iters):
+            xb, yb = get_batch(split, batch_size=batch_size)
+            _, loss = m(xb, yb)
+            assert loss is not None
+            split_losses[k] = loss.item()
+        losses[split] = split_losses.mean().item()
+    m.train()
+    return losses
+
 
 for steps in range(max_steps):
     # 1. Sample a batch of data (inputs xb and targets yb)
-    xb, yb = get_batch("train")
+    xb, yb = get_batch("train", batch_size=batch_size)
 
     # 2. Forward pass: evaluate the loss
     logits, loss = m(xb, yb)
@@ -40,20 +61,26 @@ for steps in range(max_steps):
     loss.backward()
     optimizer.step()
 
-    # Track progress every 1,000 steps
-    if steps % 1000 == 0:
-        print(f"step {steps:5d} | loss: {loss.item():.4f}")
+    # Track train and validation loss every 500 steps
+    if steps % eval_interval == 0:
+        losses = estimate_loss()
+        print(
+            f"step {steps}: "
+            f"train loss {losses['train']:.4f}, "
+            f"val loss {losses['val']:.4f}"
+        )
 
-print(f"final loss: {loss.item():.4f}")
+losses = estimate_loss()
+print(f"final: train loss {losses['train']:.4f}, val loss {losses['val']:.4f}")
 
 # ------------------------------------------------------------------------------------------------------
 # 3. Generate text from the trained model
 # ------------------------------------------------------------------------------------------------------
-context = torch.zeros((1, 1), dtype=torch.long)
+context = torch.zeros((1, 1), dtype=torch.long, device=device)
 print("\n--- Generated text from trained Bigram model ---")
 
-'''
+"""
 try and increase the number of tokens (each token represents a character)
 and you'll see the model is sort of making an improvement
-'''
+"""
 print(decode(m.generate(context, max_new_tokens=500)[0].tolist()))

@@ -1,6 +1,36 @@
 # consider the following example:
 
 import torch
+from torch import nn
+from torch.nn import functional as F
+
+# few notes about self-attention
+'''
+1. Attention as a communication mechanism:
+Think of it like nodes in a directed graph.
+Each node "looks at" and gathers information from other nodes.
+The information is aggregated using a weighted sum, where the weights depend on the data itself.
+
+2. No spatial notion:
+Attention itself has no concept of space or distance.
+It just operates over a set of vectors.
+Because of this, positional encoding must be added to tokens so the model knows where they are in a sequence.
+
+3. Independence across the batch dimension:
+Every example in a batch is processed completely independently. They never "talk" to each other.
+
+4. Encoder vs. Decoder attention blocks:
+
+    Encoder: Just deletes the line that applies triangular masking (tril),
+        allowing all tokens to communicate with each other.
+    Decoder: Uses triangular masking,
+        so it is usually used in autoregressive settings (like language modeling, where you generate one token at a time).
+
+5. Self-attention vs. Cross-attention:
+    Self-attention: Keys and values are produced from the same source as the queries.
+    Cross-attention: Queries come from one source (labeled x in the notes),
+        while keys and values come from some other, external source (e.g., an encoder module).
+'''
 
 torch.manual_seed(1337)
 B,T,C = 4,8,2 # batch, time (how many tokens at once, block_size), channels (vocab_size)
@@ -135,6 +165,7 @@ for b in range(B): # loops through all sequences (batch)
         xprev = x[b,:t+1] # grab all tokens from the start up to the current spot, (t,C)
         xbow[b,t] = torch.mean(xprev, 0)
 
+
 #--------------------------------------------------------------------------------------------------------------
 # efficient way of taking the averages: torch.tril
 #--------------------------------------------------------------------------------------------------------------
@@ -151,8 +182,8 @@ Let's use a tiny example so you can see every number:
 
 ### 1. What `torch.tril` and `wei` do
 
-`torch.ones(3, 3)` starts as a `3x3` box of `1`s. `torch.tril(...)`
-keeps the **lower triangle** and turns everything above the diagonal into `0`s:
+`torch.ones(3, 3)` starts as a `3x3` box of `1`s.
+`torch.tril(...)` keeps the **lower triangle** and turns everything above the diagonal into `0`s:
 
 tril = [[1., 0., 0.],
         [1., 1., 0.],
@@ -168,14 +199,12 @@ Next, `wei.sum(1, keepdim=True)` adds across each row (`dim=1`), keeping shape `
 
 Dividing `wei` by those row sums turns each row into **averaging weights** (each row sums to `1.0`):
 
-```text
+
 wei = [[1.00, 0.00, 0.00],    # 100% of step 0
        [0.50, 0.50, 0.00],    # 50% step 0 + 50% step 1
        [0.33, 0.33, 0.33]]    # 33% each of steps 0, 1, 2
 
-```
-
----
+---------------------------------------------------------------------------------------------------------------------------------
 
 ### 2. How `(T, T)` becomes `(B, T, T)` in `wei @ x`
 
@@ -223,3 +252,122 @@ Exact same running average as the two `for` loops—just done in one clean matri
 wei = torch.tril(torch.ones(T, T))
 wei = wei / wei.sum(1, keepdim=True) # sum all columns along rows and keep the dimensions
 xbow2 = wei @ x # (T, T) @ (B, T, C) -> pytorch will convert it into (B, T, T) so final result becomes -> (B, T, C)
+
+#--------------------------------------------------------------------------------------------------------------
+# version 3: using softmax
+#--------------------------------------------------------------------------------------------------------------
+
+'''
+softmax will exponentiate all the terms and then divide them by the sum
+'''
+
+tril = torch.tril(torch.ones(T, T))
+wei = torch.zeros((T, T))
+wei = wei.masked_fill(tril == 0, float('-inf')) # turn all zeros into -inf so tokens from the past cannot communicate with the future ones
+wei = F.softmax(wei, dim=-1)
+xbow3 = wei @ x
+torch.allclose(xbow, xbow3)
+
+# idea behind '-inf'
+'''
+Where it comes from:
+    PyTorch tensor masking (masked_fill) paired with negative infinity (float('-inf')).
+
+Why:
+    Future positions must get zero weight after normalization.
+    If you just set future scores to 0 before softmax, exp(0) = 1.0
+    which would still give future tokens weight!
+    Setting forbidden positions to -inf makes exp(-inf) = 0.0,
+    completely blocking future tokens from leaking into the current token.
+'''
+
+#--------------------------------------------------------------------------------------------------------------
+# version 4: self-attention
+#--------------------------------------------------------------------------------------------------------------
+
+# why self-attention is needed
+'''
+In Versions 1-3, wei was fixed and blind to token content:
+    Every sequence in the batch got the exact same weights (1/1, 1/2 + 1/2, 1/3 + 1/3 + 1/3).
+    A vowel, a consonant, a space, or punctuation all averaged earlier tokens using the exact same rigid formula.
+    Self-attention fixes that by making the weights data-dependent
+    different tokens can pay different amounts of attention to different earlier tokens based on what they actually are.
+'''
+
+# what does the key = nn.Linear(C, head_size, bias=False) do?
+'''
+That tells PyTorch:
+    Take C (2) numbers in (each token's current feature vector in x).
+    Output head_size (4) numbers out (the new key vector for that token).
+'''
+
+# wei = q @ k.transpose(-2,-1) # (B, T, 16) @ (B, 16, T)
+# why transpose?
+'''
+Because `@` (`torch.matmul`) requires the **inner dimensions to match**
+and you want a **`(T, T)` grid** of dot products between every query and every key.
+
+Right now, both `q` and `k` have shape **`(B, T, head_size)`** (say `(1, 3, 4)`):
+
+* Each row (`T = 3`) is a token.
+* Each column (`head_size = 4`) is one of the 4 numbers in that token's vector.
+
+If you tried `q @ k` without transposing:
+`(1, 3, 4) @ (1, 3, 4)` -> **Crash!** The inner dimensions are `4` and `3`, which don't match.
+
+When you call `k.transpose(-2, -1)`:
+
+* `-1` is the last dimension (`head_size = 4`)
+* `-2` is the second-to-last dimension (`T = 3`)
+
+Swapping those two turns `k` from `(1, 3, 4)` into **`(1, 4, 3)`**:
+
+* Now the rows (`4`) are the vector features.
+* The columns (`3`) are the 3 tokens (`t = 0, 1, 2`).
+
+Now `q @ k.transpose(-2, -1)` is **`(1, 3, 4) @ (1, 4, 3)`**:
+
+* Inner dimensions match (`4` and `4` we multiply and sum across those 4 numbers).
+* Outer dimensions give **`(1, 3, 3)`** (`(B, T, T)`), where cell `[row t, col s]` is literally **query `t` dot key `s**`.
+
+
+Look at the **last two numbers** of each shape (the inner dimensions for matrix multiplication):
+
+* Left tensor `q`: `(1, 3, 4)` -> last number is **`4`**
+* Right tensor `k.transpose(-2, -1)`: `(1, 4, 3)` -> second-to-last number is **`4`**
+
+They **do** match: **`4` and `4**`.
+
+What tripped you up is probably looking at the **middle** numbers (`3` and `4` side by side across the `@` symbol):
+
+```text
+(1,  3,  4)   @   (1,  4,  3)
+        ▲               ▲
+        └─── inner 4 ───┘
+
+```
+
+In `(A, B, C) @ (A, C, D)`, the inner pair being multiplied together is
+    **`C` and `C**` (the rightmost number of the left matrix, and the middle/row number of the right matrix).
+    Here, both of those are **`4`**.
+
+Then those `4`s get summed out, leaving the outer dimensions **`3` and `3**` -> `(1, 3, 3)`.
+'''
+
+head_size = 16
+key = nn.Linear(C, head_size, bias=False)
+query = nn.Linear(C, head_size, bias=False)
+value = nn.Linear(C, head_size, bias=False)
+k = key(x) # (B, T, 16)
+q = query(x) # (B, T, 16)
+wei = q @ k.transpose(-2,-1) # (B, T, 16) @ (B, 16, T)
+
+tril = torch.tril(torch.ones(T, T))
+# wei = torch.zeros((T, T))
+wei = wei.masked_fill(tril == 0, float('-inf')) # turn all zeros into -inf so tokens from the past cannot communicate with the future ones
+wei = F.softmax(wei, dim=-1)
+
+v = value(x)
+out = wei @ v
+
+# print(out.shape)
