@@ -243,67 +243,7 @@ for i in range(max_steps):
 
 
 # --------------------------------------------------------------------------------------------------
-# 6. Evaluation (Inference Mode)
-# --------------------------------------------------------------------------------------------------
-# Important: Switch all BatchNorm1d layers to evaluation mode!
-# During training: uses batch mean and variance (self.training = True)
-# During testing / sampling: uses saved running_mean and running_var (self.training = False)
-
-for layer in layers:
-    if isinstance(layer, BatchNorm1d):
-        layer.training = False
-
-
-@torch.no_grad()
-def split_loss(split):
-    x, y = {
-        "train": (Xtr, Ytr),
-        "val": (Xdev, Ydev),
-        "test": (Xte, Yte),
-    }[split]
-    emb = C[x]
-    x = emb.view(emb.shape[0], -1)
-    for layer in layers:
-        x = layer(x)
-    loss = F.cross_entropy(x, y)
-    print(f"{split:5s} loss: {loss.item():.4f}")
-
-
-print("\n--- Final Evaluation ---")
-split_loss("train")
-split_loss("val")
-
-
-# --------------------------------------------------------------------------------------------------
-# 7. Sampling / Generating New Names from the Trained Model
-# --------------------------------------------------------------------------------------------------
-
-print("\n--- Generated Names ---")
-g_sample = torch.Generator().manual_seed(2147483647 + 10)
-
-for _ in range(20):
-    out = []
-    context = [0] * block_size  # start with "..."
-    while True:
-        # Forward pass for a single example (1, block_size)
-        emb = C[torch.tensor([context])]  # (1, block_size, n_embd)
-        x = emb.view(emb.shape[0], -1)
-        for layer in layers:
-            x = layer(x)
-        probs = F.softmax(x, dim=1)
-
-        # Sample the next character from the distribution
-        ix = torch.multinomial(probs, num_samples=1, generator=g_sample).item()
-        context = context[1:] + [ix]
-        out.append(ix)
-        if ix == 0:  # '.' character indicates end of name
-            break
-
-    print("".join(itos[i] for i in out[:-1]))
-
-
-# --------------------------------------------------------------------------------------------------
-# 8. Diagnostic Plots
+# 6. Diagnostic Plots
 # --------------------------------------------------------------------------------------------------
 
 plots_dir = Path(__file__).resolve().parent
@@ -385,3 +325,63 @@ output_path = plots_dir / "bn_update_to_data_ratio.png"
 plt.savefig(output_path, bbox_inches="tight")
 print(f"Saved update-to-data ratio plot to: {output_path}")
 plt.close()
+
+
+# --------------------------------------------------------------------------------------------------
+# 7. Evaluation (Inference Mode)
+# --------------------------------------------------------------------------------------------------
+# Important: Switch all BatchNorm1d layers to evaluation mode!
+# During training: uses batch mean and variance (self.training = True)
+# During testing / sampling: uses saved running_mean and running_var (self.training = False)
+
+for layer in layers:
+    if isinstance(layer, BatchNorm1d):
+        layer.training = False
+
+
+@torch.no_grad()
+def split_loss(split):
+    x, y = {
+        "train": (Xtr, Ytr),
+        "val": (Xdev, Ydev),
+        "test": (Xte, Yte),
+    }[split]
+    emb = C[x]
+    x = emb.view(emb.shape[0], -1)
+    for layer in layers:
+        x = layer(x)
+    loss = F.cross_entropy(x, y)
+    print(f"{split:5s} loss: {loss.item():.4f}")
+
+
+print("\n--- Final Evaluation ---")
+split_loss("train")
+split_loss("val")
+
+
+# --------------------------------------------------------------------------------------------------
+# 8. Sampling / Generating New Names from the Trained Model
+# --------------------------------------------------------------------------------------------------
+
+print("\n--- Generated Names ---")
+g_sample = torch.Generator().manual_seed(2147483647 + 10)
+
+for _ in range(20):
+    out = []
+    context = [0] * block_size  # start with "..."
+    while True:
+        # Forward pass for a single example (1, block_size)
+        emb = C[torch.tensor([context])]  # (1, block_size, n_embd)
+        x = emb.view(emb.shape[0], -1)
+        for layer in layers:
+            x = layer(x)
+        probs = F.softmax(x, dim=1)
+
+        # Sample the next character from the distribution
+        ix = torch.multinomial(probs, num_samples=1, generator=g_sample).item()
+        context = context[1:] + [ix]
+        out.append(ix)
+        if ix == 0:  # '.' character indicates end of name
+            break
+
+    print("".join(itos[i] for i in out[:-1]))
