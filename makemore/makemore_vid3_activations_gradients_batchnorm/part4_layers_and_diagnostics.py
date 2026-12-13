@@ -3,6 +3,10 @@ summary of part 3 and a more structured code into modules or classes
 
 this way it'll make it easier to create long networks
 """
+# Video: TODO(user): timestamp link
+# Reading order: part1 -> part2 -> part3 -> part4 -> part5
+# New in this part: TODO
+# Deliberately NOT done (and why): TODO
 
 import random
 from pathlib import Path
@@ -846,3 +850,4 @@ If curves blow up toward `0.0` or higher, decrease your learning rate immediatel
 # --------------------------------------------------------------------------------------------------
 # 11. Applying batch normalization
 # --------------------------------------------------------------------------------------------------
+# (continues in part5_batchnorm_deep.py)

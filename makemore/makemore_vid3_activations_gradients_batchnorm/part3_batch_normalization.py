@@ -1,3 +1,12 @@
+"""
+PART 3: Batch Normalization
+Video: TODO(user): timestamp link
+Reading order: part1 -> part2 -> part3 -> part4 -> part5
+Builds on: part2_kaiming_init.py
+New in this part: TODO
+Deliberately NOT done (and why): TODO
+"""
+
 import random
 from pathlib import Path
 

@@ -1,3 +1,12 @@
+"""
+PART 2: Choosing the Initial Weight Scale (Kaiming Init and Gain)
+Video: TODO(user): timestamp link
+Reading order: part1 -> part2 -> part3 -> part4 -> part5
+Builds on: part1_tanh_saturation.py
+New in this part: TODO
+Deliberately NOT done (and why): TODO
+"""
+
 from pathlib import Path
 
 import matplotlib.pyplot as plt

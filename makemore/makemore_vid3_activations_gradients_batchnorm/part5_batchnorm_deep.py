@@ -9,6 +9,10 @@ In this file, we insert BatchNorm1d layers into that deep network:
   Linear(bias=False) -> BatchNorm1d -> Tanh
 and train the model fully (200,000 steps), evaluating train/dev loss and generating predictions!
 """
+# Video: TODO(user): timestamp link
+# Reading order: part1 -> part2 -> part3 -> part4 -> part5
+# New in this part: TODO
+# Deliberately NOT done (and why): TODO
 
 import random
 from pathlib import Path

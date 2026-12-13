@@ -1,3 +1,12 @@
+"""
+PART 1: Tanh Saturation and Dead Neurons
+Video: TODO(user): timestamp link
+Reading order: part1 -> part2 -> part3 -> part4 -> part5
+Builds on: makemore_vid2_mlp
+New in this part: TODO
+Deliberately NOT done (and why): TODO
+"""
+
 import random
 from pathlib import Path
 
@@ -49,7 +58,9 @@ def build_dataset(words):
             ix = stoi[ch]  # the character we want to predict
             X.append(context)
             Y.append(ix)
-            context = context[1:] + [ix]  # slide the window: drop the oldest, add the new one
+            context = context[1:] + [
+                ix
+            ]  # slide the window: drop the oldest, add the new one
     X = torch.tensor(X)
     Y = torch.tensor(Y)
     return X, Y
@@ -108,7 +119,9 @@ Xb, Yb = Xtr[ix], Ytr[ix]
 
 def hidden_forward(parameters, Xb, Yb):
     C, W1, b1, W2, b2 = parameters
-    with torch.no_grad():  # we are only looking, not training, so no gradients are needed
+    with (
+        torch.no_grad()
+    ):  # we are only looking, not training, so no gradients are needed
         emb = C[Xb]  # embed the characters into vectors: shape (32, 3, 10)
         embcat = emb.view(emb.shape[0], -1)  # concatenate the vectors: shape (32, 30)
 
@@ -140,7 +153,9 @@ def print_diagnostics(hpreact, h, loss, tag):
     # A lot of white means a lot of tanh units are in the flat region,
     # where the backward gradient is almost completely destroyed (see the explanations further down).
     saturated_fraction = (h.abs() > 0.99).float().mean().item()
-    print(f"Fraction of saturated activations (|h| > 0.99): {saturated_fraction * 100:.2f}%")
+    print(
+        f"Fraction of saturated activations (|h| > 0.99): {saturated_fraction * 100:.2f}%"
+    )
 
     # Dead neuron check: a neuron is dead (for this batch) if EVERY example in the batch has |h| > 0.99,
     # i.e. its whole column in the saturation map is white.
@@ -148,7 +163,9 @@ def print_diagnostics(hpreact, h, loss, tag):
     # If this holds for all examples, almost no gradient flows back through this neuron,
     # so its weights hardly ever change and it can't learn or recover.
     dead_neurons = (h.abs() > 0.99).all(dim=0).sum().item()
-    print(f"Number of completely dead neurons in this batch: {dead_neurons} / {n_hidden}")
+    print(
+        f"Number of completely dead neurons in this batch: {dead_neurons} / {n_hidden}"
+    )
     return saturated_fraction
 
 
@@ -232,7 +249,7 @@ why is hpreact so big?
     with a spread of 5, a lot of the hpreact values are past that point (we measured 61%)
 """
 
-'''
+"""
 if you plot the histogram of 'h' and the histogram of hpreact (before applying tanh)
 you will see that hpreact is wide (spread from about -15 to +15)
 and h has big piles of values at exactly -1 and +1
@@ -276,14 +293,14 @@ it shrinks with the square of t:
        2           0.96            0.07
        3           0.995           0.01
        5           0.9999          0.0002
-'''
+"""
 
 
 # --------------------------------------------------------------------------------------------------
 # dead neurons: the problem with ReLU (and how tanh is different)
 # --------------------------------------------------------------------------------------------------
 
-'''
+"""
 ReLU(x) = max(0, x): for x < 0 the output is exactly 0 AND the gradient is exactly 0.
 so if a ReLU neuron's pre-activation is negative for every example, it is dead for good:
 zero output, zero gradient, no weight update, ever.
@@ -303,14 +320,14 @@ tanh is less abrupt: as the input moves into the flat tail, the gradient shrinks
 (0.07 at input 2, 0.0002 at input 5), so the neuron learns slower and slower
 but if the input gets far enough (about 10 or more in float32) the gradient becomes exactly 0,
 so a tanh neuron can die too, just more gradually than a ReLU one
-'''
+"""
 
 
 # --------------------------------------------------------------------------------------------------
 # 8. Fixing the saturated tanh
 # --------------------------------------------------------------------------------------------------
 
-'''
+"""
 hpreact is too far from zero (its std is about 5, and we want it to be about 1)
 so we want the pre-activation to be closer to zero
 very similar to what we did with the logits
@@ -319,18 +336,19 @@ we multiply W1 by 0.2 and b1 by 0.01 to squash the initial weights
 (W1 matters most: it is the big sum of 30 terms. b1 is just one number added at the end)
 
 and you'll expect much much less white in the saturation map
-'''
+"""
 
 parameters = init_params(w1_scale=0.2, b1_scale=0.01)
 hpreact, h, loss = hidden_forward(parameters, Xb, Yb)
 sat_after = print_diagnostics(hpreact, h, loss, "after")
 save_plots(hpreact, h, "after")
 
-print(f"saturated activations: {sat_before * 100:.1f}% before -> {sat_after * 100:.1f}% after")
+print(
+    f"saturated activations: {sat_before * 100:.1f}% before -> {sat_after * 100:.1f}% after"
+)
 
 
-
-'''
+"""
 
 A neuron can get stuck in a state where it gives zero output and gets zero gradient.
 With no gradient, its weights never change, so it never recovers.
@@ -417,13 +435,13 @@ lots of neurons close to stuck, not many fully dead.
 Reducing the learning rate, scaling the initial weights,
 and (soon) batch norm are all ways to keep neurons in the zone where gradients are alive.
 
-'''
+"""
 
 # --------------------------------------------------------------------------------------------------
 # WHY IS 'b' THROWN OFF TO -50 or something
 # --------------------------------------------------------------------------------------------------
 
-'''
+"""
 The update rule is:
 
 ```
@@ -472,15 +490,15 @@ A ReLU neuron that lands there is dead, as in the earlier example.
     This model uses tanh, and a learning rate of 0.1 is in the safe range.
     The learning rate search showed this: near 1.0 the loss shot up.
     That's the same overshooting problem, just spread across the whole network.
-'''
+"""
 
 
 # --------------------------------------------------------------------------------------------------
-
+# where does 0.2 come from?
 # --------------------------------------------------------------------------------------------------
-'''
+"""
 where does 0.2 come from? we picked it by hand
 there is a principled way (Kaiming init): weights = randn * gain / sqrt(fan_in)
 for tanh the gain is 5/3, and fan_in = 30 here, so the scale would be (5/3) / sqrt(30) = about 0.30
 we'll use that in the next part of the lecture
-'''
+"""
