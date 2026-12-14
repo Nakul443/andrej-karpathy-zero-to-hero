@@ -323,31 +323,6 @@ so a tanh neuron can die too, just more gradually than a ReLU one
 """
 
 
-# --------------------------------------------------------------------------------------------------
-# 8. Fixing the saturated tanh
-# --------------------------------------------------------------------------------------------------
-
-"""
-hpreact is too far from zero (its std is about 5, and we want it to be about 1)
-so we want the pre-activation to be closer to zero
-very similar to what we did with the logits
-
-we multiply W1 by 0.2 and b1 by 0.01 to squash the initial weights
-(W1 matters most: it is the big sum of 30 terms. b1 is just one number added at the end)
-
-and you'll expect much much less white in the saturation map
-"""
-
-parameters = init_params(w1_scale=0.2, b1_scale=0.01)
-hpreact, h, loss = hidden_forward(parameters, Xb, Yb)
-sat_after = print_diagnostics(hpreact, h, loss, "after")
-save_plots(hpreact, h, "after")
-
-print(
-    f"saturated activations: {sat_before * 100:.1f}% before -> {sat_after * 100:.1f}% after"
-)
-
-
 """
 
 A neuron can get stuck in a state where it gives zero output and gets zero gradient.
@@ -491,6 +466,31 @@ A ReLU neuron that lands there is dead, as in the earlier example.
     The learning rate search showed this: near 1.0 the loss shot up.
     That's the same overshooting problem, just spread across the whole network.
 """
+
+
+# --------------------------------------------------------------------------------------------------
+# 8. Fixing the saturated tanh
+# --------------------------------------------------------------------------------------------------
+
+"""
+hpreact is too far from zero (its std is about 5, and we want it to be about 1)
+so we want the pre-activation to be closer to zero
+very similar to what we did with the logits
+
+we multiply W1 by 0.2 and b1 by 0.01 to squash the initial weights
+(W1 matters most: it is the big sum of 30 terms. b1 is just one number added at the end)
+
+and you'll expect much much less white in the saturation map
+"""
+
+parameters = init_params(w1_scale=0.2, b1_scale=0.01)
+hpreact, h, loss = hidden_forward(parameters, Xb, Yb)
+sat_after = print_diagnostics(hpreact, h, loss, "after")
+save_plots(hpreact, h, "after")
+
+print(
+    f"saturated activations: {sat_before * 100:.1f}% before -> {sat_after * 100:.1f}% after"
+)
 
 
 # --------------------------------------------------------------------------------------------------
