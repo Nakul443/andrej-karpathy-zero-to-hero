@@ -105,9 +105,12 @@ and these chunks are a length and that maximum length is called block_size
 
 
 torch.manual_seed(1337)
-batch_size = 4  # how many independent sequences will we process in parallel?
-block_size = 8  # what is the maximum context length for predictions? (no of tokens in each chunk)
-n_embd = 32
+batch_size = 64  # how many independent sequences will we process in parallel?
+block_size = 256  # what is the maximum context length for predictions? (no of tokens in each chunk)
+n_embd = 384  # every head will have n_embd / n_head dimensions
+n_head = 6
+n_layer = 6
+dropout = 0.2
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
 
@@ -190,6 +193,7 @@ class MultiHeadAttention(nn.Module):
         super().__init__()
         self.heads = nn.ModuleList([Head(head_size) for _ in range(num_heads)])
         self.proj = nn.Linear(n_embd, n_embd)
+        self.dropout = nn.Dropout(dropout)
 
     def forward(self, x):
 
@@ -197,7 +201,7 @@ class MultiHeadAttention(nn.Module):
         out = torch.cat([h(x) for h in self.heads], dim=-1)
 
         # mixes the outputs of all the heads together after they have been glued side by side
-        out = self.proj(out)
+        out = self.dropout(self.proj(out))
         return out
         # dim = -1 glues heads size-by-side
 
@@ -218,6 +222,7 @@ class FeedForward(nn.Module):
             # then the second Linear projects it back down to n_embd so it can be added to x in the residual connection.
             nn.ReLU(),
             nn.Linear(4 * n_embd, n_embd),
+            nn.Dropout(dropout),
         )
 
     def forward(self, x):
@@ -235,72 +240,14 @@ class Block(nn.Module):
         head_size = n_embd // n_head
         self.sa = MultiHeadAttention(n_head, head_size)
         self.ffwd = FeedForward(n_embd)
+        self.ln1 = nn.LayerNorm(n_embd)
+        self.ln2 = nn.LayerNorm(n_embd)
 
     def forward(self, x):
-        x = x + self.sa(x)  # residual
-        x = x + self.ffwd(x)  # residual
+        x = x + self.sa(self.ln1(x))  # residual
+        x = x + self.ffwd(self.ln2(x))
         return x
 
-
-class BatchNorm1d:
-    # dim - number of dimensions
-    # momentum - controls how fast running buffers update
-    # (0.1 here means 90% old + 10% new batch, unlike the 0.001 rate in your earlier snippet).
-    # self.training = True switches between training mode (use current batch stats)
-    # and evaluation/inference mode (use saved running stats).
-    def __init__(self, dim, eps=1e-5, momentum=0.1):
-        self.eps = eps
-        self.momentum = momentum
-        self.training = True
-
-        # parameters (trained with backprop)
-        self.gamma = torch.ones(
-            dim
-        )  # gain/scale (multiplier) : matching bngain from part3
-        self.beta = torch.zeros(dim)  # bias : matching bnbias from part3
-
-        """
-        Why Moving Averages Don't Need Gradients (With Example):
-
-        - Gradient descent updates parameters like weights, gamma, and beta to reduce the loss (loss.backward()).
-        - Moving averages (running_mean and running_var) do not appear inside the loss formula;
-          they are just a running summary of batch statistics for evaluation/inference.
-        - If PyTorch tracked gradients on running_mean and running_var, two problems happen:
-            1. PyTorch builds an unnecessary computation graph across training steps, wasting memory and compute.
-            2. You have no loss gradient telling running_mean how to reduce loss—it is updated by a fixed formula, not backpropagation.
-        """
-
-        # buffers (trained with a running 'momentum update')
-        # store moving averages without needing gradients
-        self.running_mean = torch.zeros(dim)
-        self.running_var = torch.ones(dim)
-
-    def __call__(self, x):
-        # calculate the forward pass
-        if self.training:
-            xmean = x.mean(0, keepdim=True)  # batch mean
-            xvar = x.var(0, keepdim=True, unbiased=True)  # batch variance
-        else:
-            xmean = self.running_mean
-            xvar = self.running_var
-
-        # normalize to unit variance
-        xhat = (x - xmean) / torch.sqrt(xvar + self.eps)  # the normalized value
-        self.out = self.gamma * xhat + self.beta  # shifts the center
-
-        # update the buffers
-        if self.training:
-            with torch.no_grad():
-                self.running_mean = (
-                    1 - self.momentum
-                ) * self.running_mean + self.momentum * xmean
-                self.running_var = (
-                    1 - self.momentum
-                ) * self.running_var + self.momentum * xvar
-        return self.out
-
-    def parameters(self):
-        return [self.gamma, self.beta]
 
 class BigramLanguageModel(nn.Module):
     def __init__(self, vocab_size):
@@ -318,8 +265,10 @@ class BigramLanguageModel(nn.Module):
 
         # check explanations_part2.py
         self.blocks = nn.Sequential(
-            Block(n_embd, n_head=4), Block(n_embd, n_head=4), Block(n_embd, n_head=4)
+            *(Block(n_embd, n_head=n_head) for _ in range(n_layer)),
+            nn.LayerNorm(n_embd),
         )
+        self.lm_head = nn.Linear(n_embd, vocab_size)
 
         # self.sa_head = MultiHeadAttention(4, n_embd // 4) # 4 heads of 8 dimensional self attention
 
@@ -461,8 +410,11 @@ class BigramLanguageModel(nn.Module):
 # what the head class does
 # -----------------------------------------------------------------------------------------------------------------------------
 
+
 class Head(nn.Module):
     """one head of self-attention"""
+
+    tril: torch.Tensor
 
     def __init__(self, head_size):
         super().__init__()
@@ -496,31 +448,35 @@ m = BigramLanguageModel(vocab_size)
 logits, loss = m(xb, yb)
 
 
-#--------------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
 
-# Raw Text & Char Tokenizer (stoi/itos) 
+# Raw Text & Char Tokenizer (stoi/itos)
 # →
-# → Batching & Shifted Targets (xb, yb) 
+# → Batching & Shifted Targets (xb, yb)
 # →
-# → Baseline Bigram Table (Direct Token Lookup) 
+# → Baseline Bigram Table (Direct Token Lookup)
 # →
-# → Token Embeddings + Position Embeddings (tok_emb + pos_emb) 
+# → Token Embeddings + Position Embeddings (tok_emb + pos_emb)
 # →
-# → Causal Masking Math Trick (tril with -inf + Softmax) 
+# → Causal Masking Math Trick (tril with -inf + Softmax)
 # →
-# → Single-Head Self-Attention (Head: Q, K, V scaled dot-product) 
+# → Single-Head Self-Attention (Head: Q, K, V scaled dot-product)
 # →
-# → Multi-Head Self-Attention (MultiHeadAttention: Parallel Heads + Projection) 
+# → Multi-Head Self-Attention (MultiHeadAttention: Parallel Heads + Projection)
 # →
-# → Feed-Forward Network (FeedForward: Per-token 4x MLP) 
+# → Feed-Forward Network (FeedForward: Per-token 4x MLP)
 # →
-# → Residual / Skip Connections (x = x + ...) 
+# → Residual / Skip Connections (x = x + ...)
 # →
-# → Transformer Block (Block: Attention + FeedForward + Residuals) 
+# → Transformer Block (Block: Attention + FeedForward + Residuals)
 # →
-# → Deep Transformer (Stacked Blocks) 
+# → Deep Transformer (Stacked Blocks)
 # →
-# → LM Head Classifier 
+# → LM Head Classifier
 # →
 # → Cross-Entropy Loss / Autoregressive Sampling
 # adding batchnorm layer
+
+
+# it is more common to apply the layernorm layer before the transformation and all
+# or pre-norm

@@ -28,8 +28,8 @@ optimizer = torch.optim.AdamW(m.parameters(), lr=1e-3)
 # ------------------------------------------------------------------------------------------------------
 batch_size = 32
 max_steps = 10000
-eval_interval = 500
-eval_iters = 200
+eval_interval = 1000
+eval_iters = 20
 
 
 @torch.no_grad()
