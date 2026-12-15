@@ -224,13 +224,20 @@ Note:
 
 # --------------------------------------------------------------------------------------------------
 
-'''
+"""
 NOTE: look at part3_final_formula.png
-'''
+"""
 
 # The simplified one-go solution:
 dhprebn = (
-    bngain*bnvar_inv/n * (n*dhpreact - dhpreact.sum(0, keepdim=True) - (n/(n - 1))*bnraw*(dhpreact*bnraw).sum(0, keepdim=True))
+    bngain
+    * bnvar_inv
+    / n
+    * (
+        n * dhpreact
+        - dhpreact.sum(0, keepdim=True)
+        - (n / (n - 1)) * bnraw * (dhpreact * bnraw).sum(0, keepdim=True)
+    )
 )
 
 cmp("hprebn", dhprebn, hprebn)

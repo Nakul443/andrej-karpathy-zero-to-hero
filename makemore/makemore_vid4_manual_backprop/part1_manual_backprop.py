@@ -1,10 +1,10 @@
-'''
+"""
 previously we have been using loss.backward()
 now we will remove that and add backprop manually on the level of tensors
 
 this vid4 is only for learning and debugging purposes, nowadays no one calculates this stuff by hand
 you simply use loss.backward()
-'''
+"""
 # Video: TODO(user): timestamp link
 # Reading order: part1 -> part2 -> part3
 # New in this part: TODO
@@ -73,20 +73,26 @@ g = torch.Generator().manual_seed(2147483647)  # for reproducibility
 # 3. Defining the parameters
 # --------------------------------------------------------------------------------------------------
 
-n_embd = 10 # the dimensionality of the character embedding vectors
-n_hidden = 64 # the number of neurons in the hidden layer of the MLP
+n_embd = 10  # the dimensionality of the character embedding vectors
+n_hidden = 64  # the number of neurons in the hidden layer of the MLP
 
-g = torch.Generator().manual_seed(2147483647) # for reproducibility
-C  = torch.randn((vocab_size, n_embd),               generator=g)
+g = torch.Generator().manual_seed(2147483647)  # for reproducibility
+C = torch.randn((vocab_size, n_embd), generator=g)
 # Layer 1
-W1 = torch.randn((n_embd * block_size, n_hidden), generator=g) * (5/3)/((n_embd * block_size)**0.5)
-b1 = torch.randn(n_hidden,                       generator=g) * 0.1 # using b1 just for fun, it's useless because of the BatchNorm layer (it subtracts the mean anyway)
+W1 = (
+    torch.randn((n_embd * block_size, n_hidden), generator=g)
+    * (5 / 3)
+    / ((n_embd * block_size) ** 0.5)
+)
+b1 = (
+    torch.randn(n_hidden, generator=g) * 0.1
+)  # using b1 just for fun, it's useless because of the BatchNorm layer (it subtracts the mean anyway)
 # Layer 2
-W2 = torch.randn((n_hidden, vocab_size),          generator=g) * 0.1
-b2 = torch.randn(vocab_size,                      generator=g) * 0.1
+W2 = torch.randn((n_hidden, vocab_size), generator=g) * 0.1
+b2 = torch.randn(vocab_size, generator=g) * 0.1
 # BatchNorm parameters
-bngain = torch.randn((1, n_hidden))*0.1 + 1.0
-bnbias = torch.randn((1, n_hidden))*0.1
+bngain = torch.randn((1, n_hidden)) * 0.1 + 1.0
+bnbias = torch.randn((1, n_hidden)) * 0.1
 
 # Note: I am initializing many of these parameters in non-standard ways
 # because sometimes initializing with e.g. all zeros could mask an incorrect
@@ -103,13 +109,13 @@ for p in parameters:
 
 
 batch_size = 32
-n = batch_size # a shorter variable also, for convenience
+n = batch_size  # a shorter variable also, for convenience
 # construct a minibatch
 # print(Xtr.shape) # output: torch.Size([182625, 3])
 # print(Xtr.shape[0]) # output: 182625
 # print(Xtr[0].shape) # output: torch.Size([3])
 ix = torch.randint(0, Xtr.shape[0], (batch_size,), generator=g)
-Xb, Yb = Xtr[ix], Ytr[ix] # batch X,Y
+Xb, Yb = Xtr[ix], Ytr[ix]  # batch X,Y
 # Yb is an array with all the correct answers for that particular index
 
 
@@ -117,50 +123,71 @@ Xb, Yb = Xtr[ix], Ytr[ix] # batch X,Y
 # forward pass, "chunkated" into smaller steps that are possible to backward one at a time
 # --------------------------------------------------------------------------------------------------
 
-emb = C[Xb] # embed the characters into vectors
-embcat = emb.view(emb.shape[0], -1) # concatenate the vectors
+emb = C[Xb]  # embed the characters into vectors
+embcat = emb.view(emb.shape[0], -1)  # concatenate the vectors
 
 # Linear layer 1
-hprebn = embcat @ W1 + b1 # hidden layer pre-activation
+hprebn = embcat @ W1 + b1  # hidden layer pre-activation
 
 # BatchNorm layer
-'''
+"""
 NOTE: look at batchnorm_layer.png image to understand the variables below
-'''
+"""
 # (the image uses the paper's names and 1/m; the code below uses 1/(n-1), Bessel's correction)
-bnmeani = 1/n*hprebn.sum(0, keepdim=True)
-bndiff = hprebn - bnmeani # centers each row around batch mean
-bndiff2 = bndiff**2 # squares each difference
-bnvar = 1/(n-1)*(bndiff2).sum(0, keepdim=True) # note: Bessel's correction (dividing by n-1, not n)
-bnvar_inv = (bnvar + 1e-5)**-0.5 # inverse standard deviation
-bnraw = bndiff * bnvar_inv # normalized activations
-hpreact = bngain * bnraw + bnbias # scales by bngain and shifts by bnbias
+bnmeani = 1 / n * hprebn.sum(0, keepdim=True)
+bndiff = hprebn - bnmeani  # centers each row around batch mean
+bndiff2 = bndiff**2  # squares each difference
+bnvar = (
+    1 / (n - 1) * (bndiff2).sum(0, keepdim=True)
+)  # note: Bessel's correction (dividing by n-1, not n)
+bnvar_inv = (bnvar + 1e-5) ** -0.5  # inverse standard deviation
+bnraw = bndiff * bnvar_inv  # normalized activations
+hpreact = bngain * bnraw + bnbias  # scales by bngain and shifts by bnbias
 
 # Non-Linearity
-h = torch.tanh(hpreact) # hidden layer
+h = torch.tanh(hpreact)  # hidden layer
 
 # Linear layer 2
-logits = h @ W2 + b2 # output layer
+logits = h @ W2 + b2  # output layer
 
 # cross entropy loss (same as F.cross_entropy(logits, Yb))
-logit_maxes = logits.max(1, keepdim=True).values # taking the max from each row
-norm_logits = logits - logit_maxes # subtract max for numerical stability
-counts = norm_logits.exp() # to make the logits positive
+logit_maxes = logits.max(1, keepdim=True).values  # taking the max from each row
+norm_logits = logits - logit_maxes  # subtract max for numerical stability
+counts = norm_logits.exp()  # to make the logits positive
 counts_sum = counts.sum(1, keepdim=True)
-counts_sum_inv = counts_sum**-1 # if I use (1.0 / counts_sum) instead then I can't get backprop to be bit exact...
+counts_sum_inv = (
+    counts_sum**-1
+)  # if I use (1.0 / counts_sum) instead then I can't get backprop to be bit exact...
 probs = counts * counts_sum_inv
 logprobs = probs.log()
-print(logprobs.shape) # output: torch.Size([32, 27])
+print(logprobs.shape)  # output: torch.Size([32, 27])
 loss = -logprobs[range(n), Yb].mean()
 # only 32 numbers will participate in the loss calculation
 
 # PyTorch backward pass
 for p in parameters:
     p.grad = None
-for t in [logprobs, probs, counts, counts_sum, counts_sum_inv, # afaik there is no cleaner way
-          norm_logits, logit_maxes, logits, h, hpreact, bnraw,
-          bnvar_inv, bnvar, bndiff2, bndiff, hprebn, bnmeani,
-          embcat, emb]:
+for t in [
+    logprobs,
+    probs,
+    counts,
+    counts_sum,
+    counts_sum_inv,  # afaik there is no cleaner way
+    norm_logits,
+    logit_maxes,
+    logits,
+    h,
+    hpreact,
+    bnraw,
+    bnvar_inv,
+    bnvar,
+    bndiff2,
+    bndiff,
+    hprebn,
+    bnmeani,
+    embcat,
+    emb,
+]:
     t.retain_grad()
 loss.backward()
 
@@ -168,7 +195,7 @@ loss.backward()
 # utility function to compare manual gradients to PyTorch gradients
 # --------------------------------------------------------------------------------------------------
 
-'''
+"""
 ex = torch.all(dt == t.grad).item()
 Checks whether every single number in dt and t.grad is bit-for-bit identical.
     .item() converts the 0D boolean tensor into a standard Python True or False.
@@ -187,14 +214,21 @@ maxdiff = (dt - t.grad).abs().max().item()
 print(f'{s:15s} | exact: {str(ex):5s} | approximate: {str(app):5s} | maxdiff: {maxdiff}')
     Formats all three checks into a clean, aligned single-line report for each tensor
     so you can verify your backprop step by step as you work backward from loss.
-'''
+"""
 
 
 def cmp(s, dt, t):
-    ex = torch.all(dt == t.grad).item() # Bit-for-bit identical (every single bit of the 32-bit float must match)
-    app = torch.allclose(dt, t.grad) # Numerically close within floating-point tolerance (atol=1e-8, rtol=1e-5)
+    ex = torch.all(
+        dt == t.grad
+    ).item()  # Bit-for-bit identical (every single bit of the 32-bit float must match)
+    app = torch.allclose(
+        dt, t.grad
+    )  # Numerically close within floating-point tolerance (atol=1e-8, rtol=1e-5)
     maxdiff = (dt - t.grad).abs().max().item()
-    print(f'{s:15s} | exact: {str(ex):5s} | approximate: {str(app):5s} | maxdiff: {maxdiff}')
+    print(
+        f"{s:15s} | exact: {str(ex):5s} | approximate: {str(app):5s} | maxdiff: {maxdiff}"
+    )
+
 
 # --------------------------------------------------------------------------------------------------
 # Exercise 1: backprop through the whole thing manually
@@ -203,67 +237,69 @@ def cmp(s, dt, t):
 # --------------------------------------------------------------------------------------------------
 # when to use .sum(...), keepdim and torch.ones_like: see part1_when_to_use_sum.md
 
-'''
+"""
 SMALL HACK:
 
 create a chain from input to output, it'll make visualizing back propagation easily
 
 eg: norm_logits --(exp)--> counts --(sum)--> counts_sum ---(some_operation)----> counts_sum_inv ---...... so on
-'''
+"""
 # (the picture of this chain: part1_node_connections.jpeg in this folder)
 
 # will hold the derivative of the loss with respect to all the elements of log probs
-dlogprobs = torch.zeros_like(logprobs) # d(loss) / d(logprobs)
-dlogprobs[range(n), Yb] = -1.0/n
+dlogprobs = torch.zeros_like(logprobs)  # d(loss) / d(logprobs)
+dlogprobs[range(n), Yb] = -1.0 / n
 # why -1/n, and why all other entries are 0: see part1_explanation_of_dlogprobs.txt
 
-dprobs = 1.0/probs * dlogprobs
-'''
+dprobs = 1.0 / probs * dlogprobs
+"""
 # dprobs = d(loss) / d(probs) = d(loss) / d(logprobs) x d(logprobs) / d(probs)
 # logprobs = log(probs)
 # d(logprobs) = d(log(probs)) = 1/probs [cuz d(log(x)) = 1/x]
-'''
+"""
 
 dcounts_sum_inv = (counts * dprobs).sum(1, keepdim=True)
-'''
+"""
 # dcounts_sum_inv = d(loss) / d(counts_sum_inv) = d(loss) / d(logprobs) x d(logprobs) / d(probs) x d(probs) / d(counts_sum_inv)
 # dprobs = d(loss) / d(logprobs) x d(logprobs) / d(probs)
 # d(probs) / d(counts_sum_inv) = d(counts * counts_sum_inv) / d(counts_sum_inv) = counts
 
 # print(counts.shape) # output: torch.Size([32, 27])
 # print(counts_sum_inv.shape) # output: torch.Size([32,1])
-'''
+"""
 
 dcounts = counts_sum_inv * dprobs
-'''
+"""
 d(loss)/d(counts) = d(loss) / d(logprobs) x d(logprobs) / d(probs) x d(probs) / d(counts)
                   = dprobs * counts_sum_inv
-'''
+"""
 
-dcounts_sum = (-counts_sum**-2) * dcounts_sum_inv
-'''
+dcounts_sum = (-(counts_sum**-2)) * dcounts_sum_inv
+"""
 d(loss)/d(counts_sum) = d(loss) / d(logprobs) x d(logprobs) / d(probs) x d(probs) / d(counts_sum_inv) x d(counts_sum_inv) / d(counts_sum)
 d(loss) / d(counts_sum_inv) = dcounts_sum_inv x d(counts_sum_inv) / d(counts_sum) = dcounts_sum_inv x (*use derivate knowledge*)
-'''
+"""
 
 dcounts += torch.ones_like(counts) * dcounts_sum
-'''
+"""
 print(counts.shape) # output: torch.Size([32, 27])
 print(counts_sum.shape) # output: torch.Size([32, 1])
 
 # according to pytorch broadcasting rules, the result will be [32, 27]
 # we don't really need 'torch.ones_like(counts)'
 # dcounts += dcounts_sum works as well
-'''
+"""
 
-dnorm_logits = counts * dcounts # cuz counts = norm_logits.exp() and derivate of exponential is the exponential
-'''
+dnorm_logits = (
+    counts * dcounts
+)  # cuz counts = norm_logits.exp() and derivate of exponential is the exponential
+"""
 d(loss) / d(norm_logits) = d(loss) / d(logprobs) x d(logprobs) / d(probs) x d(probs) / d(counts_sum_inv) x d(counts_sum_inv) / d(counts_sum) x d(counts_sum) / d(norm_logits)
                          = dcounts x d(counts_sum) / d(norm_logits)
-'''
+"""
 
 dlogits = dnorm_logits.clone()
-'''
+"""
 norm_logits = logits - logit_maxes
 logits shape: (32, 27)
 logit_maxes shape: (32, 1)
@@ -271,20 +307,20 @@ norm_logits shape: (32, 27)
 
 norm_logits[i, j] = logits[i, j] - logit_maxes[i, 0]. The derivative of x - c with respect to x is 1
 
-'''
+"""
 
 
 dlogit_maxes = (-dnorm_logits).sum(1, keepdim=True)
-'''
+"""
 why??
 
 print(norm_logits.shape) # output: torch.Size([32, 27])
 print(logits.shape) # output: torch.Size([32, 27])
 print(logit_maxes.shape) # output: torch.Size([32, 1])
-'''
+"""
 
 dlogits += F.one_hot(logits.max(1).indices, num_classes=logits.shape[1]) * dlogit_maxes
-'''
+"""
 
 Without subtracting the max, norm_logits.exp() (counts) can blow up to inf if any logit is large
 (like 100.0, since e^100 overflows float32).
@@ -306,10 +342,10 @@ mask of 1s (at the max position in each row) and 0s everywhere else.
 dlogit_maxes has shape (32, 1) and broadcasts across the 27 columns,
 so only the winning position in each row gets 1 * dlogit_maxes[i, 0] and all other 26 entries get 0.
 
-'''
+"""
 
 dh = dlogits @ W2.T
-'''
+"""
 print(dlogits.shape) # output: torch.Size([32, 27])
 print(h.shape) # output: torch.Size([32, 64])
 print(W2.shape) # output: torch.Size([64, 27])
@@ -321,10 +357,10 @@ don't remember any formulas:
          [32,27] @ [27,64]
 
 resulting shape cuz of matrix multiplication rules: [32,64]
-'''
+"""
 
 dW2 = h.T @ dlogits
-'''
+"""
 print(dlogits.shape) # output: torch.Size([32, 27])
 print(h.shape) # output: torch.Size([32, 64])
 print(W2.shape) # output: torch.Size([64, 27])
@@ -334,25 +370,25 @@ don't remember any formulas:
     just do:
     h.T.shape @ logits.shape
      [64, 32] @ [32, 27]
-'''
+"""
 
 db2 = dlogits.sum(0)
-'''
+"""
 print(dlogits.shape) # output: torch.Size([32, 27])
 print(h.shape) # output: torch.Size([32, 64])
 print(W2.shape) # output: torch.Size([64, 27])
 print(b2.shape) # output: torch.Size([27])
 
 
-'''
+"""
 
 dhpreact = (1.0 - h**2) * dh
-'''
+"""
 d(loss) / d(hpreact) = d(h) / d(hpreact) * dh
-'''
+"""
 
 dbngain = (dhpreact * bnraw).sum(0, keepdim=True)
-'''
+"""
 print(bngain.shape) # output: torch.Size([1, 64])
 # dhpreact * bnraw should match the size of dbngain
 
@@ -366,10 +402,10 @@ d(loss) / d(bngain) = dhpreact * d(hpreact) / d(bngain)
 print(hpreact.shape) # output: torch.Size([32, 64])
 
 print(bnraw.shape) # output: torch.Size([32, 64])
-'''
+"""
 
 dbnraw = bngain * dhpreact
-'''
+"""
 print(bnraw.shape) # output: torch.Size([32, 64])
 # bngain * dhpreact should match the size of dbnraw
 
@@ -377,10 +413,10 @@ d(loss) / d(bnraw) = dhpreact * d(hpreact) / d(bnraw)
 
 print(hpreact.shape) # output: torch.Size([32, 64])
 print(bngain.shape) # output: torch.Size([1, 64])
-'''
+"""
 
 dbnbias = dhpreact.sum(0, keepdim=True)
-'''
+"""
 d(loss)/d(bnbias) = dhpreact * d(hpreact)/d(bnbias)
 
 print(bnbias.shape) # output: torch.Size([1, 64])
@@ -389,30 +425,30 @@ print(bnbias.shape) # output: torch.Size([1, 64])
 print(hpreact.shape) # output: torch.Size([32, 64])
 print(bngain.shape) # output: torch.Size([1, 64])
 print(bnraw.shape) # output: torch.Size([32, 64])
-'''
+"""
 
 dbndiff = dbnraw * bnvar_inv
-'''
+"""
 d(loss)/d(bndiff) = dbnraw * d(bnraw)/d(bndiff)
 
 print(bngain.shape) # output: torch.Size([1, 64])
 print(bnraw.shape) # output: torch.Size([32, 64])
 print(bnvar_inv.shape) # output: torch.Size([1,64])
-'''
+"""
 
 dbnvar_inv = (dbnraw * bndiff).sum(0, keepdim=True)
-'''
+"""
 d(loss)/d(bnvar_inv) = dbnraw * d(bnraw)/d(bnvar_inv)
 
 print(bngain.shape) # output: torch.Size([1, 64])
 print(bnraw.shape) # output: torch.Size([32, 64])
 print(bnvar_inv.shape) # output: torch.Size([1,64])
-'''
+"""
 
-dbnvar = dbnvar_inv * (-0.5*(bnvar + 1e-5)**-1.5)
+dbnvar = dbnvar_inv * (-0.5 * (bnvar + 1e-5) ** -1.5)
 
-dbndiff2 = dbnvar * (1.0/(n-1))*torch.ones_like(bndiff2)
-'''
+dbndiff2 = dbnvar * (1.0 / (n - 1)) * torch.ones_like(bndiff2)
+"""
 d(loss) / d(bndiff2) = d(loss) / d(bnvar) * d(bnvar) / d(bndiff2)
                       = dbnvar * (1 / (n - 1))
 
@@ -432,12 +468,12 @@ Note: torch.ones_like(bndiff2) is just an explicit visual helper—dbnvar * (1.0
 
 print(bnvar.shape) # output: torch.Size([1,64])
 print(bndiff2.shape) # output: torch.Size([32,64])
-'''
+"""
 
-dbndiff += dbndiff2 * (2*bndiff)
+dbndiff += dbndiff2 * (2 * bndiff)
 
 dhprebn = dbndiff.clone()
-'''
+"""
 Forward pass: bndiff = hprebn - bnmeani
 
 
@@ -446,10 +482,10 @@ d(loss)/d(hprebn) = dbndiff * d(bndiff)/d(hprebn) = 1 * dbndiff
 print(bndiff.shape) # output: torch.Size([32, 64])
 print(hprebn.shape) # output: torch.Size([32, 64])
 print(bnmeani.shape) # output: torch.Size([1, 64])
-'''
+"""
 
 dbnmeani = (dbndiff * -torch.ones_like(bndiff)).sum(0)
-'''
+"""
 Forward pass: bndiff = hprebn - bnmeani
 
 d(loss) / d(bnmeani) = d(loss) / d(bndiff) * d(bndiff) / d(bnmeani)
@@ -458,18 +494,18 @@ d(loss) / d(bnmeani) = d(loss) / d(bndiff) * d(bndiff) / d(bnmeani)
 print(bndiff.shape) # output: torch.Size([32, 64])
 print(hprebn.shape) # output: torch.Size([32, 64])
 print(bnmeani.shape) # output: torch.Size([1, 64])
-'''
+"""
 
 
-dhprebn += 1.0/n * torch.ones_like(hprebn) * dbnmeani
-'''
+dhprebn += 1.0 / n * torch.ones_like(hprebn) * dbnmeani
+"""
 Forward pass: bnmeani = 1/n * hprebn.sum(0, keepdim=True)
 
 d(loss)/d(hprebn) = dbnmeani * d(bnmeani) / d(hprebn)
-'''
+"""
 
 dembcat = dhprebn @ W1.T
-'''
+"""
 matrix multiplication
 
 print(hprebn.shape) # output: torch.Size([32, 64])
@@ -481,10 +517,10 @@ don't remember any formulas:
     just do:
         dhprebn @ W1.T
        [32, 64] @ [64, 30]
-'''
+"""
 
 dW1 = embcat.T @ dhprebn
-'''
+"""
 matrix multiplication
 
 print(hprebn.shape) # output: torch.Size([32, 64])
@@ -497,10 +533,10 @@ don't remember any formulas:
         embcat.T @ dhprebn
         [30, 32] @ [32, 64]
 
-'''
+"""
 
 db1 = dhprebn.sum(0)
-'''
+"""
 Forward pass: hprebn = embcat @ W1 + b1
 
 d(loss) / d(b1[j]) = sum_over_i( d(loss) / d(hprebn[i, j]) * d(hprebn[i, j]) / d(b1[j]) )
@@ -510,10 +546,10 @@ d(loss) / d(b1[j]) = sum_over_i( d(loss) / d(hprebn[i, j]) * d(hprebn[i, j]) / d
 dhprebn shape: (32, 64)
 b1 shape: (64,)
 
-'''
+"""
 
 demb = dembcat.view(emb.shape)
-'''
+"""
 Forward pass: embcat = emb.view(emb.shape[0], -1)
 
 emb shape: (32, 3, 10) (32 examples, 3 characters, 10 embedding dims)
@@ -527,18 +563,20 @@ Math & shape logic:
 print(embcat.shape) # output: torch.Size([32, 30])
 print(demb.shape) # output: torch.Size([32, 3, 10])
 print(emb.shape) # output: torch.Size([32, 3, 10])
-'''
+"""
 
 
-dC = torch.zeros_like(C) # start with shape [27, 10] of all 0.0s
+dC = torch.zeros_like(C)  # start with shape [27, 10] of all 0.0s
 # k loops over the 32 rows of Xb
-for k in range(Xb.shape[0]): # k = 0, 1, ..., 31 (which example in the batch?)
+for k in range(Xb.shape[0]):  # k = 0, 1, ..., 31 (which example in the batch?)
     # j loops over the 3 columns of Xb (the 3 context characters).
     for j in range(Xb.shape[1]):
-        ix = Xb[k,j] # checks which character (0 to 26) was sitting at (k, j)
-        dC[ix] += demb[k,j] # takes the 10-number gradient vector demb[k, j] (shape [10,]) and adds it into row ix of dC (shape [10,])
+        ix = Xb[k, j]  # checks which character (0 to 26) was sitting at (k, j)
+        dC[ix] += demb[
+            k, j
+        ]  # takes the 10-number gradient vector demb[k, j] (shape [10,]) and adds it into row ix of dC (shape [10,])
 
-'''
+"""
 Forward pass: emb = C[Xb]
 
 C shape: (27, 10) (27 characters in vocabulary, 10-dim embedding each)
@@ -564,34 +602,32 @@ tensor([[1, 1, 4],
         [11, 5, 9],
         [0, 0, 1],
         [12, 15, 14]])
-'''
+"""
 
 
-
-
-cmp('logprobs', dlogprobs, logprobs)
-cmp('probs', dprobs, probs)
-cmp('counts_sum_inv', dcounts_sum_inv, counts_sum_inv)
-cmp('counts_sum', dcounts_sum, counts_sum)
-cmp('counts', dcounts, counts)
-cmp('norm_logits', dnorm_logits, norm_logits)
-cmp('logit_maxes', dlogit_maxes, logit_maxes)
-cmp('logits', dlogits, logits)
-cmp('h', dh, h)
-cmp('W2', dW2, W2)
-cmp('b2', db2, b2)
-cmp('hpreact', dhpreact, hpreact)
-cmp('bngain', dbngain, bngain)
-cmp('bnbias', dbnbias, bnbias)
-cmp('bnraw', dbnraw, bnraw)
-cmp('bnvar_inv', dbnvar_inv, bnvar_inv)
-cmp('bnvar', dbnvar, bnvar)
-cmp('bndiff2', dbndiff2, bndiff2)
-cmp('bndiff', dbndiff, bndiff)
-cmp('bnmeani', dbnmeani, bnmeani)
-cmp('hprebn', dhprebn, hprebn)
-cmp('embcat', dembcat, embcat)
-cmp('W1', dW1, W1)
-cmp('b1', db1, b1)
-cmp('emb', demb, emb)
-cmp('C', dC, C)
+cmp("logprobs", dlogprobs, logprobs)
+cmp("probs", dprobs, probs)
+cmp("counts_sum_inv", dcounts_sum_inv, counts_sum_inv)
+cmp("counts_sum", dcounts_sum, counts_sum)
+cmp("counts", dcounts, counts)
+cmp("norm_logits", dnorm_logits, norm_logits)
+cmp("logit_maxes", dlogit_maxes, logit_maxes)
+cmp("logits", dlogits, logits)
+cmp("h", dh, h)
+cmp("W2", dW2, W2)
+cmp("b2", db2, b2)
+cmp("hpreact", dhpreact, hpreact)
+cmp("bngain", dbngain, bngain)
+cmp("bnbias", dbnbias, bnbias)
+cmp("bnraw", dbnraw, bnraw)
+cmp("bnvar_inv", dbnvar_inv, bnvar_inv)
+cmp("bnvar", dbnvar, bnvar)
+cmp("bndiff2", dbndiff2, bndiff2)
+cmp("bndiff", dbndiff, bndiff)
+cmp("bnmeani", dbnmeani, bnmeani)
+cmp("hprebn", dhprebn, hprebn)
+cmp("embcat", dembcat, embcat)
+cmp("W1", dW1, W1)
+cmp("b1", db1, b1)
+cmp("emb", demb, emb)
+cmp("C", dC, C)
