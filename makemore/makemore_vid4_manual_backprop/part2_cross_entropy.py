@@ -81,7 +81,7 @@ W1 = (
 )
 b1 = (
     torch.randn(n_hidden, generator=g) * 0.1
-)  # using b1 just for fun, it's useless because of
+)  # using b1 just for fun, it's useless because of the BatchNorm layer (it subtracts the mean anyway)
 # Layer 2
 W2 = torch.randn((n_hidden, vocab_size), generator=g) * 0.1
 b2 = torch.randn(vocab_size, generator=g) * 0.1

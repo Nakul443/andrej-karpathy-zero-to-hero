@@ -1,7 +1,7 @@
 """
 Exercise 3: Backprop through BatchNorm all in one go
 
-In part 1, we backpropagated through BatchNorm step by step across 8 intermediate variables:
+In part 1, we backpropagated through BatchNorm step by step across 8 intermediate steps:
     dbnraw -> dbndiff -> dbnvar_inv -> dbnvar -> dbndiff2 -> dbndiff -> dbnmeani -> dhprebn
 
 In this file, we derive and implement the analytic gradient of the entire BatchNorm layer
@@ -206,13 +206,13 @@ cmp("hpreact", dhpreact, hpreact)
 # --------------------------------------------------------------------------------------------------
 
 """
-Instead of backpropagating through BatchNorm step by step across 8 intermediate variables
+Instead of backpropagating through BatchNorm step by step across 8 intermediate steps
 (dbnraw -> dbndiff -> dbnvar_inv -> dbnvar -> dbndiff2 -> dbndiff -> dbnmeani -> dhprebn),
 we differentiate the full batchnorm formula with respect to its input all at once.
 
 When we simplify the resulting expression algebraically, all intermediate variables collapse
 into a single vectorized formula below.
-(See the uploaded mathematical derivation image for the step-by-step calculus proofs.)
+(See part3_handwritten_derivation_batchnorm_layer.png for the step-by-step calculus proofs.)
 
 Note:
 - The factor n / (n - 1) on the third term accounts for Bessel's correction dividing by (n - 1) in bnvar.
@@ -221,7 +221,7 @@ Note:
 # --------------------------------------------------------------------------------------------------
 
 '''
-NOTE: look at final_formula.png
+NOTE: look at part3_final_formula.png
 '''
 
 # The simplified one-go solution:

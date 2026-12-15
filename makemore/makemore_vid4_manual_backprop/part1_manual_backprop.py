@@ -76,7 +76,7 @@ g = torch.Generator().manual_seed(2147483647) # for reproducibility
 C  = torch.randn((vocab_size, n_embd),               generator=g)
 # Layer 1
 W1 = torch.randn((n_embd * block_size, n_hidden), generator=g) * (5/3)/((n_embd * block_size)**0.5)
-b1 = torch.randn(n_hidden,                       generator=g) * 0.1 # using b1 just for fun, it's useless because of
+b1 = torch.randn(n_hidden,                       generator=g) * 0.1 # using b1 just for fun, it's useless because of the BatchNorm layer (it subtracts the mean anyway)
 # Layer 2
 W2 = torch.randn((n_hidden, vocab_size),          generator=g) * 0.1
 b2 = torch.randn(vocab_size,                      generator=g) * 0.1
@@ -179,7 +179,7 @@ maxdiff = (dt - t.grad).abs().max().item()
     Tells you how far off your manual gradient is if exact or approximate is False
         (for example, 0.0 when exact, or 1e-16 / 1e-7 when very close).
 
-print(f'{s:15s} | exact: {str(ex): 5s} | approximate: {str(app):5s} | maxdiff: {maxdiff}')
+print(f'{s:15s} | exact: {str(ex):5s} | approximate: {str(app):5s} | maxdiff: {maxdiff}')
     Formats all three checks into a clean, aligned single-line report for each tensor
     so you can verify your backprop step by step as you work backward from loss.
 '''
@@ -202,7 +202,7 @@ SMALL HACK:
 
 create a chain from input to output, it'll make visualizing back propagation easily
 
-eg: nor_logits --(exp)--> counts_sum ---(some_operation)----> counts_sum_inv ---...... so on
+eg: norm_logits --(exp)--> counts --(sum)--> counts_sum ---(some_operation)----> counts_sum_inv ---...... so on
 '''
 
 # will hold the derivative of the loss with respect to all the elements of log probs
@@ -256,7 +256,7 @@ d(loss) / d(norm_logits) = d(loss) / d(logprobs) x d(logprobs) / d(probs) x d(pr
 
 dlogits = dnorm_logits.clone()
 '''
-norm_logits = logits - logits_maxes
+norm_logits = logits - logit_maxes
 logits shape: (32, 27)
 logit_maxes shape: (32, 1)
 norm_logits shape: (32, 27)
@@ -285,8 +285,8 @@ so exp(...) stays safely between 0.0 and 1.0 — while keeping all softmax proba
 
 
 Forward pass:
-    logit_maxes = logits.max(1, keepdim=True).
-    values picks only the single largest element in each row i (at column index k = logits.max(1).indices[i]).
+    logit_maxes = logits.max(1, keepdim=True).values
+    picks only the single largest element in each row i (at column index k = logits.max(1).indices[i]).
 
 Shape & math logic:
     logits.max(1).indices has shape (32,)
@@ -394,7 +394,7 @@ print(bnvar_inv.shape) # output: torch.Size([1,64])
 
 dbnvar_inv = (dbnraw * bndiff).sum(0, keepdim=True)
 '''
-d(loss)/d(bndiff) = dbnraw * d(bnraw)/d(bnvar_inv)
+d(loss)/d(bnvar_inv) = dbnraw * d(bnraw)/d(bnvar_inv)
 
 print(bngain.shape) # output: torch.Size([1, 64])
 print(bnraw.shape) # output: torch.Size([32, 64])
