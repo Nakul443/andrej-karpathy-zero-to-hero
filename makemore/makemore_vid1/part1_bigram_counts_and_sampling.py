@@ -11,6 +11,10 @@ from pathlib import Path
 # import matplotlib.pyplot as plt
 import torch
 
+# --------------------------------------------------------------------------------------------------------------------
+# 1. Load Dataset
+# --------------------------------------------------------------------------------------------------------------------
+
 # e.g., if the script is /project/src/scripts/train.py, .parent is /project/src/scripts
 
 names_file = Path(__file__).resolve().parent.parent / "names.txt"
@@ -22,6 +26,8 @@ with open(names_file, "r") as f:
 # print(words[:10])
 
 
+# --------------------------------------------------------------------------------------------------------------------
+# 2. Bigram Counting with Python Dictionary
 # --------------------------------------------------------------------------------------------------------------------
 
 """
@@ -38,8 +44,10 @@ take the name 'isabella'
         This produces a substring containing w minus its first character.
 
     Edge case:
-        If w is a single-character string (e.g., "a") or an empty string (""), w[1:] is "" (empty string),
-        so zip(w, w[1:]) yields zero pairs and the inner loop runs 0 times without error.
+        If w is a single-character string (e.g., "a") or an empty string (""),
+            w[1:] is "" (empty string),
+        so zip(w, w[1:]) yields zero pairs
+        and the inner loop runs 0 times without error.
 
     zip(w, w[1:]):
         Built-in function that takes two iterables (w and w[1:])
@@ -50,11 +58,14 @@ take the name 'isabella'
     w[1:] has characters starting from index 1: 'm', 'm', 'a'
 
     zip("emma", "mma") yields:
-        ('e', 'm'), ('m', 'm'), ('m', 'a'). Because "mma" has length 3, zip() stops after 3 pairs—no 'a' at the end.
+        ('e', 'm'), ('m', 'm'), ('m', 'a').
+        Because "mma" has length 3,
+        zip() stops after 3 pairs—no 'a' at the end.
 
     ch1, ch2:
         Tuple unpacking on each iteration of the inner loop,
-        assigning the first character of the pair to ch1 and the second character to ch2.
+        assigning the first character of the pair
+        to ch1 and the second character to ch2.
         """
 # explanation of the loop is given in the comments above
 
@@ -68,24 +79,32 @@ for w in words:
         b[bigram] = b.get(bigram, 0) + 1
         # Looks up bigram in dictionary b.
         # If bigram is already a key in b, it returns its current integer count;
-        # if not yet present, it safely returns the default value 0 instead of raising a KeyError.
+        # if not yet present,
+        # it safely returns the default value 0 instead of raising a KeyError.
         # print(ch1, ch2)
 
 
-# .items() returns (key, value) pairs, so each element in the sorted() call is a tuple (bigram, count)
-# key=lambda kv: -kv[1] sorts by count (kv[1]); the '-' makes it descending (largest first)
+# .items() returns (key, value) pairs,
+# so each element in the sorted() call is a tuple (bigram, count)
+# key=lambda kv: -kv[1] sorts by count (kv[1]);
+# the '-' makes it descending (largest first)
 
 # for (ch1, ch2), count in sorted(b.items(), key=lambda kv: -kv[1]):
 #     print(f"({ch1}, {ch2}): {count}")
 
 
-# ----------------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 3. 2D Tensor (N) & Vocabulary Mapping (stoi / itos)
+# --------------------------------------------------------------------------------------------------------------------
 
 """
-it's much easier to keep all this counting information in a 2D array instead of a dictionary
+it's much easier to keep all this counting information
+    in a 2D array instead of a dictionary
 so we're going to store this information in a 2d array
-and the rows are going to be the first character of the bigram and the columns are going to be the second character
-and each entry in this 2-D array will tell us how often the second character follows the first character in the data set
+and the rows are going to be the first character of the bigram
+    and the columns are going to be the second character
+and each entry in this 2-D array will tell us
+    how often the second character follows the first character in the data set
 
 we will be using tensors, which make it very easy to manipulate individual entries
 """
@@ -108,7 +127,9 @@ N = torch.zeros((len(stoi), len(stoi)), dtype=torch.int32)
 
 
 """
-# enumerate(chars) yields pairs of (index, element) as it iterates over chars—for example, (0, 'a'), (1, 'b'), (2, 'c').
+# enumerate(chars) yields pairs of (index, element)
+    # as it iterates over chars
+    # for example, (0, 'a'), (1, 'b'), (2, 'c').
     # {s: i for i, s in ...} creates a dict where:
         # Key (s) = the character/element from chars
         # Value (i) = its 1-based index (1, 2, ...)
@@ -141,29 +162,12 @@ Indexing a tensor returns a 0-dimensional tensor, which prints as tensor(149, dt
 
 # print(N[3,3].item()) # this shows the actual value inside it
 
+
 # --------------------------------------------------------------------------------------------------------------------
-# The plotting code has been moved to makemore/bigram_plot.py so it doesn't redraw on every run.
-# Run 'python makemore/makemore_vid1/bigram_plot.py' when you want to regenerate bigram_plot.png.
+# 4. Converting Counts to Probabilities (Matrix P)
+# --------------------------------------------------------------------------------------------------------------------
 
-# plt.figure(figsize=(16, 16))
-# plt.imshow(N, cmap='Blues')
-# for i in range(27):
-#     for j in range(27):
-#         chstr = itos[i] + itos[j]
-#         plt.text(j, i, chstr, ha="center", va="bottom", color='gray')
-#         plt.text(j, i, str(N[i, j].item()), ha="center", va="top", color='gray')
-# plt.axis('off')
-
-# # Save the plot image into the makemore folder
-# output_path = Path(__file__).resolve().parent.parent / "bigram_plot.png"
-# plt.savefig(output_path, bbox_inches="tight")
-# print(f"Plot saved to: {output_path}")
-
-# # In a .py file, you need this to display the plot window (if running in a GUI environment)
-# plt.show()
-
-
-# ------------------------------------------------------------------------------------------------------------------
+# (Note: Plotting code was moved to makemore/makemore_vid1/bigram_plot.py to avoid redrawing on every run)
 
 """
 we now want to compute probabilities from the 'N' tensor and then sample from them
@@ -266,18 +270,7 @@ print(torch.multinomial(p, num_samples=20, replacement=True, generator=g))
 
 """
 
-# ---------------------------------------------------------------------------------------------------------------------------
-
-"""
-It generates 50 names.
-Each name is built one character at a time:
-    look up the row for the current character,
-    turn it into probabilities,
-    sample the next character,
-    and repeat until you sample . (the end marker).
-"""
-
-
+# Normalize the full 27x27 count matrix row-wise into probabilities
 P = N.float()  # float copy of the counts; we'll normalize it into probabilities next
 # see keepdim_explained.md (or makemore/keepdim.txt if it was not moved) for why keepdim=True matters here
 P /= P.sum(1, keepdim=True)  # every row inside 'P' now sums to 1
@@ -286,7 +279,20 @@ P /= P.sum(1, keepdim=True)  # every row inside 'P' now sums to 1
 P.sum(0, keepdim=True) # adds up each column (collapses the rows), giving a [1, 27] tensor of column totals
 print(P.sum(0, keepdim=True).shape) # output: torch.Size([1,27]), 0 means add down each column (collapse the rows).
 print(P.sum(1, keepdim=True).shape) # output: torch.Size([27,1]), 1 means add across each row (collapse the columns).
+"""
 
+
+# --------------------------------------------------------------------------------------------------------------------
+# 5. Autoregressive Sampling: Generating New Names
+# --------------------------------------------------------------------------------------------------------------------
+
+"""
+It generates 50 names.
+Each name is built one character at a time:
+    look up the row for the current character,
+    turn it into probabilities,
+    sample the next character,
+    and repeat until you sample . (the end marker).
 """
 
 g = torch.Generator().manual_seed(2147483647)
