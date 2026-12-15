@@ -5,6 +5,10 @@ now we will remove that and add backprop manually on the level of tensors
 this vid4 is only for learning and debugging purposes, nowadays no one calculates this stuff by hand
 you simply use loss.backward()
 '''
+# Video: TODO(user): timestamp link
+# Reading order: part1 -> part2 -> part3
+# New in this part: TODO
+# Deliberately NOT done (and why): TODO
 
 import random
 from pathlib import Path
@@ -123,6 +127,7 @@ hprebn = embcat @ W1 + b1 # hidden layer pre-activation
 '''
 NOTE: look at batchnorm_layer.png image to understand the variables below
 '''
+# (the image uses the paper's names and 1/m; the code below uses 1/(n-1), Bessel's correction)
 bnmeani = 1/n*hprebn.sum(0, keepdim=True)
 bndiff = hprebn - bnmeani # centers each row around batch mean
 bndiff2 = bndiff**2 # squares each difference
@@ -196,6 +201,7 @@ def cmp(s, dt, t):
 # backpropagating through exactly all of the variables
 # as they are defined in the forward pass above, one by one
 # --------------------------------------------------------------------------------------------------
+# when to use .sum(...), keepdim and torch.ones_like: see part1_when_to_use_sum.md
 
 '''
 SMALL HACK:
@@ -204,10 +210,12 @@ create a chain from input to output, it'll make visualizing back propagation eas
 
 eg: norm_logits --(exp)--> counts --(sum)--> counts_sum ---(some_operation)----> counts_sum_inv ---...... so on
 '''
+# (the picture of this chain: part1_node_connections.jpeg in this folder)
 
 # will hold the derivative of the loss with respect to all the elements of log probs
 dlogprobs = torch.zeros_like(logprobs) # d(loss) / d(logprobs)
 dlogprobs[range(n), Yb] = -1.0/n
+# why -1/n, and why all other entries are 0: see part1_explanation_of_dlogprobs.txt
 
 dprobs = 1.0/probs * dlogprobs
 '''

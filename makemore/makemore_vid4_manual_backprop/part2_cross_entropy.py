@@ -5,6 +5,10 @@ you will notice that many of those expressions will cancel each other out
 and the overall calculation can be significantly shorter and easier to implement
 than doing that entire tiring process that we have done
 """
+# Video: TODO(user): timestamp link
+# Reading order: part1 -> part2 -> part3
+# New in this part: TODO
+# Deliberately NOT done (and why): TODO
 
 import random
 from pathlib import Path
@@ -128,6 +132,7 @@ hprebn = embcat @ W1 + b1  # hidden layer pre-activation
 """
 NOTE: look at batchnorm_layer.png image to understand the variables below
 """
+# (the image uses the paper's names and 1/m; the code below uses 1/(n-1), Bessel's correction)
 bnmeani = 1 / n * hprebn.sum(0, keepdim=True)
 bndiff = hprebn - bnmeani  # centers each row around batch mean
 bndiff2 = bndiff**2  # squares each difference
@@ -202,6 +207,7 @@ F.cross_entropy combines softmax + NLL loss in a single fused kernel:
 # --------------------------------------------------------------------------------------------------
 # 5. Manual dlogits calculation and verification
 # --------------------------------------------------------------------------------------------------
+# (Exercise 2 of the lecture. The handwritten derivation is part2_cross_entropy_derivation.png in this folder)
 
 """
 Result of backpropagating cross entropy in one step (dloss / dlogits):

@@ -7,6 +7,10 @@ In part 1, we backpropagated through BatchNorm step by step across 8 intermediat
 In this file, we derive and implement the analytic gradient of the entire BatchNorm layer
 in a single line of code, bypassing all intermediate allocations!
 """
+# Video: TODO(user): timestamp link
+# Reading order: part1 -> part2 -> part3
+# New in this part: TODO
+# Deliberately NOT done (and why): TODO
 
 import random
 from pathlib import Path
