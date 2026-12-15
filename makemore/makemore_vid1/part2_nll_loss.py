@@ -14,13 +14,17 @@ from pathlib import Path
 import torch
 
 # --------------------------------------------------------------------------------------------------------------------
-# 1. Load data
+# 1. Load Dataset
+# --------------------------------------------------------------------------------------------------------------------
+
 names_file = Path(__file__).resolve().parent.parent / "names.txt"
 with open(names_file, "r") as f:
     words = f.read().splitlines()
 
 # --------------------------------------------------------------------------------------------------------------------
-# 2. Build character vocabulary & integer mappings (stoi and itos)
+# 2. Build Vocabulary & Character Mappings (stoi and itos)
+# --------------------------------------------------------------------------------------------------------------------
+
 # 26 lowercase English letters + special '.' character for start/end token
 chars = sorted(list(set("".join(words))))
 stoi = {s: i + 1 for i, s in enumerate(chars)}  # maps {'a': 1, 'b': 2, .......}
@@ -28,7 +32,9 @@ stoi["."] = 0
 itos = {i: s for s, i in stoi.items()}  # maps stoi inversely {1: 'a', 2: 'b', ......}
 
 # --------------------------------------------------------------------------------------------------------------------
-# 3. Create and populate the 27x27 bigram count matrix N
+# 3. Create & Populate 27x27 Bigram Count Matrix (N)
+# --------------------------------------------------------------------------------------------------------------------
+
 N = torch.zeros((27, 27), dtype=torch.int32)
 
 for w in words:
@@ -39,7 +45,9 @@ for w in words:
         N[ix1, ix2] += 1
 
 # --------------------------------------------------------------------------------------------------------------------
-# 4. Normalized Probability Matrix P
+# 4. Normalized Probability Matrix (P) & Model Smoothing
+# --------------------------------------------------------------------------------------------------------------------
+
 # Model smoothing: (N + 1) adds 1 pseudo-count to every bigram so no probability is ever 0 (preventing log(0) = -inf)
 """
 model smoothing:
@@ -54,7 +62,8 @@ P = (N + 1).float()
 P /= P.sum(1, keepdim=True)
 
 # --------------------------------------------------------------------------------------------------------------------
-# 5. Loss Evaluation (Likelihood, Log-Likelihood, Negative Log-Likelihood)
+# 5. Mathematical Concept: Likelihood, Log-Likelihood, Negative Log-Likelihood (NLL)
+# --------------------------------------------------------------------------------------------------------------------
 
 """
 So far the model can generate names, but we can't say whether it is good.
@@ -130,6 +139,10 @@ That number is comparable across datasets of any size.
 """
 
 
+# --------------------------------------------------------------------------------------------------------------------
+# 6. Evaluating Loss on Real Names (First 3 Names & Average NLL)
+# --------------------------------------------------------------------------------------------------------------------
+
 # you can actually calculate the probability for any word
 # "andrej"
 # "peter"
@@ -163,7 +176,9 @@ print(f"{nll=}")
 print(f"{nll / n}")  # n = number of bigrams counted
 
 
-# ---------------------------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 7. Looking Ahead to Neural Networks
+# --------------------------------------------------------------------------------------------------------------------
 
 """
 IMPORTANT NOTE: THE NUMBERS MENTIONED ABOVE IN THE P MATRIX WILL NOT BE STORED
