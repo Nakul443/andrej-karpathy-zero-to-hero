@@ -15,6 +15,10 @@ import matplotlib.pyplot as plt  # for making figures
 import torch
 import torch.nn.functional as F
 
+# --------------------------------------------------------------------------------------------------------------------
+# 1. Load Dataset & Build Character Vocabulary (stoi / itos)
+# --------------------------------------------------------------------------------------------------------------------
+
 # read in all the words
 names_file = Path(__file__).resolve().parent.parent / "names.txt"
 with open(names_file, "r") as f:
@@ -30,7 +34,9 @@ stoi["."] = 0
 itos = {i: s for s, i in stoi.items()}  # {1: a, 2: b, 3: c,.....}
 # print(itos)
 
-# --------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 2. Sliding Window Dataset Builder (Small 5-Name Slice)
+# --------------------------------------------------------------------------------------------------------------------
 
 # build the dataset
 block_size = (
@@ -64,7 +70,9 @@ X = torch.tensor(X)
 Y = torch.tensor(Y)
 
 
-# ------------------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 3. Lookup Table & Hidden Layer Forward Pass
+# --------------------------------------------------------------------------------------------------------------------
 
 """
 now we'll build the neural net that takes X as input and predicts Y
@@ -249,7 +257,9 @@ F.cross_entropy(logits,Y):
     # so exp(100) doesn't blow up into inf or nan.
 """
 
-# ---------------------------------------FORWARD PASS--------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 4. Output Layer, Logits & Cross-Entropy Loss
+# --------------------------------------------------------------------------------------------------------------------
 
 # connects the hidden layer (n_hidden neurons) to each character in the vocabulary (vocab_size)
 W2 = torch.randn((n_hidden, vocab_size), requires_grad=True)
@@ -275,7 +285,9 @@ and then averages those numbers across all examples into one single score (loss)
 # loss = -prob[torch.arange(32),Y].log().mean()
 
 
-# --------------------------------------------------BACKWARD PASS----------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 5. Backward Pass & Learning Rate Search Loop
+# --------------------------------------------------------------------------------------------------------------------
 
 # set the gradients to zero
 for p in parameters:
@@ -404,6 +416,10 @@ we're now building the dataset by distributing it into parts
 training split, dev split, test split
 """
 
+
+# --------------------------------------------------------------------------------------------------------------------
+# 6. Full Dataset Splits (Train 80%, Dev 10%, Test 10%) & Evaluation
+# --------------------------------------------------------------------------------------------------------------------
 
 # build the dataset
 def build_dataset(words):

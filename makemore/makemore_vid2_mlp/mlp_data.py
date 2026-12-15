@@ -18,6 +18,10 @@ import torch
 #   part1_mlp_building_net.py  builds the network step by step on a small batch, to understand the shapes
 #   part2_mlp_train.py        trains it on the training split and checks the loss on the dev split
 
+# --------------------------------------------------------------------------------------------------------------------
+# 1. Load Dataset & Build Character Vocabulary (stoi / itos)
+# --------------------------------------------------------------------------------------------------------------------
+
 # read in all the words
 names_file = Path(__file__).resolve().parent.parent / "names.txt"
 with open(names_file, "r") as f:
@@ -36,7 +40,9 @@ itos = {i: s for s, i in stoi.items()}  # {1: a, 2: b, 3: c,.....}
 # generalized: derive vocab_size from itos/stoi instead of hardcoding 27
 vocab_size = len(itos)
 
-# --------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 2. Sliding Window Dataset Construction (build_dataset)
+# --------------------------------------------------------------------------------------------------------------------
 
 # build the dataset
 block_size = (
@@ -69,7 +75,9 @@ def build_dataset(words, block_size=block_size):
     return X, Y
 
 
-# --------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 3. Dataset Splits: Train (80%), Dev / Validation (10%), Test (10%)
+# --------------------------------------------------------------------------------------------------------------------
 
 """
 we're now building the dataset by dividing it into parts:
