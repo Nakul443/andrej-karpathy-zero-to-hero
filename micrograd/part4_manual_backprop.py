@@ -13,6 +13,10 @@ from pathlib import Path
 from micrograd.engine import Value
 from micrograd.graph_visualisation import draw_dot
 
+# --------------------------------------------------------------------------------------------------------------------
+# 1. Forward Pass: Building Single-Neuron Computational Graph: o = tanh(x1*w1 + x2*w2 + b)
+# --------------------------------------------------------------------------------------------------------------------
+
 # input x1,x2
 x1 = Value(2.0, label="x1")
 x2 = Value(0.0, label="x2")
@@ -59,9 +63,10 @@ draw_dot(o, format="svg", rankdir="LR").render(str(output_path), view=True)
 
 """
 
-# ---------------------------------------------------------------------------------------------------------------------------------#
+# --------------------------------------------------------------------------------------------------------------------
+# 2. Step-by-Step Manual Backpropagation Through the Graph
+# --------------------------------------------------------------------------------------------------------------------
 
-# implementation of back propagation in a simple neural network using the micrograd library
 # run this file to generate graph.svg next to it (gitignored)
 
 """

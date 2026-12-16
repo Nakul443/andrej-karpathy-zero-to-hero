@@ -21,6 +21,11 @@ to understand how the computational graph is built and how the gradients are cal
 from micrograd.engine import Value
 
 
+# --------------------------------------------------------------------------------------------------------------------
+# 1. Forward Pass Computation Graph: L = ((a * b) + c) * f
+# --------------------------------------------------------------------------------------------------------------------
+
+
 # scratch function, the numerical check is not completed here (h is defined but never applied)
 # dummy function
 def lol():
@@ -39,6 +44,10 @@ def lol():
     L2 = L.data
 
 
+# --------------------------------------------------------------------------------------------------------------------
+# 2. Finite Difference Intuition for Gradients (dL / dX)
+# --------------------------------------------------------------------------------------------------------------------
+
 # now if you try to add a small change 'h' to all the inputs individually,
 # and see how the output changes,
 # you can calculate the gradients of the inputs with respect to the output
@@ -52,7 +61,9 @@ and for dL/df = (L(f+h) - L(f)) / h
 """
 
 
-# -------------------------------------------------------------------------------------------------------------------------#
+# --------------------------------------------------------------------------------------------------------------------
+# 3. Chain Rule: Backpropagating to c and e (dL / dc and dL / de)
+# --------------------------------------------------------------------------------------------------------------------
 
 # EXERCISE 2: the complex part
 # we will try to calculate dL/dc
@@ -88,7 +99,9 @@ dd / dc
 """
 
 
-# ------------------------------------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 4. Chain Rule: Backpropagating One Layer Deeper to a and b (dL / da and dL / db)
+# --------------------------------------------------------------------------------------------------------------------
 
 # now we're going one layer deeper, and trying to calculate dL/da and dL/db
 
