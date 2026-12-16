@@ -11,7 +11,10 @@ from pathlib import Path
 from micrograd.engine import Value
 from micrograd.graph_visualisation import draw_dot
 
-# 1. Inputs and weights
+# --------------------------------------------------------------------------------------------------------------------
+# 1. Inputs and Weights (Single Neuron Setup)
+# --------------------------------------------------------------------------------------------------------------------
+
 x1 = Value(2.0, label="x1")
 x2 = Value(0.0, label="x2")
 w1 = Value(-3.0, label="w1")
@@ -19,7 +22,10 @@ w2 = Value(1.0, label="w2")
 # TODO(user): why b changed from 6.7 (part 4)
 b = Value(6.8813735870195432, label="b")
 
-# 2. Forward pass
+# --------------------------------------------------------------------------------------------------------------------
+# 2. Forward Pass: Decomposing Tanh into Elementary Operations
+# --------------------------------------------------------------------------------------------------------------------
+
 x1w1 = x1 * w1
 x1w1.label = "x1*w1"
 x2w2 = x2 * w2
@@ -37,9 +43,15 @@ e.label = "e"
 o = (e - 1) / (e + 1)
 o.label = "o"
 
-# 3. Automated Backward pass (topological sort is encapsulated inside Value.backward())
+# --------------------------------------------------------------------------------------------------------------------
+# 3. Automated Backward Pass via Topological Sort (o.backward())
+# --------------------------------------------------------------------------------------------------------------------
+
 o.backward()
 
-# 4. Render the graph with the computed gradients
+# --------------------------------------------------------------------------------------------------------------------
+# 4. Render Computation Graph with Computed Gradients
+# --------------------------------------------------------------------------------------------------------------------
+
 output_path = Path(__file__).parent / "graph"
 draw_dot(o, format="svg", rankdir="LR").render(str(output_path), view=True)
