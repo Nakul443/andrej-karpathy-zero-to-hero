@@ -119,7 +119,8 @@ class Linear:
     def parameters(self):
         return [self.weight] + ([] if self.bias is None else [self.bias])
 
-#------------------------------------------------------------------------------
+
+# ------------------------------------------------------------------------------
 
 # slight bug in the batchnorm1d layer
 # Why `dim_reduce = 0 if x.ndim == 2 else (0, 1)` in BatchNorm1d?
@@ -176,6 +177,7 @@ Why `dim_reduce = 0 if x.ndim == 2 else (0, 1)` in BatchNorm1d?
 Keep dim_reduce = 0 for 2D [B, C] and (0, 1) for 3D [B, T, C] so statistics are
 computed across batch/sequence positions while preserving each feature channel C.
 """
+
 
 class BatchNorm1d:
     def __init__(self, dim, eps=1e-5, momentum=0.1):
@@ -340,7 +342,7 @@ into 20-number groups so the first layer fuses **pairs** first, and later layers
 
 
 # FlattenConsecutive flow
-'''
+"""
 Three-Stage Progressive Fusion in model
 
 Instead of a single FlattenConsecutive(block_size) followed by one hidden block,
@@ -354,7 +356,8 @@ Level 3 (2 -> 1 fused block, squeezed to 2D):
     FlattenConsecutive(2) ([B, 2, 68] -> [B, 1, 136] -> [B, 136]) -> Linear(136, 68, bias=False) -> BatchNorm1d(68) -> Tanh()
 Output layer:
     Linear(68, 27) ([B, 68] -> [B, 27] logits)
-'''
+"""
+
 
 class FlattenConsecutive:
     def __init__(self, n):
