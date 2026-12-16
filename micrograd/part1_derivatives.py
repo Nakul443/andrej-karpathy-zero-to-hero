@@ -11,7 +11,9 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-# EXERCISE 1: Plotting a function f(x) = 3x^2 - 4x + 5
+# --------------------------------------------------------------------------------------------------------------------
+# 1. Plotting a 1D Quadratic Function: f(x) = 3x^2 - 4x + 5
+# --------------------------------------------------------------------------------------------------------------------
 
 
 def f(x):
@@ -36,9 +38,9 @@ plt.savefig(
 )  # saves the plot as a PNG file named "plot.png" in the current working directory
 
 
-# ---------------------------------------------------------------------------------------------------------------------------------#
-
-# EXERCISE 2: Calculating the derivative of f(x) at a specific point x
+# --------------------------------------------------------------------------------------------------------------------
+# 2. Numerical Derivative Approximation via Finite Difference (Slope at x = 3)
+# --------------------------------------------------------------------------------------------------------------------
 
 # now let's plot the function f(x) and its derivative f'(x) on the same graph'
 # NOTE: only the slope is calculated in this exercise; the derivative is not plotted.
@@ -54,9 +56,9 @@ plt.savefig(
 # print((f(x+h) - f(x)) / h) # this tells us how much the function is changing per unit change in x, which is the definition of the derivative f'(x)
 
 
-# ---------------------------------------------------------------------------------------------------------------------------------------------#
-
-# EXERCISE 3: Calculating the derivative of a more complex function
+# --------------------------------------------------------------------------------------------------------------------
+# 3. Partial Derivatives of a Multi-Variable Expression: d = a * b + c
+# --------------------------------------------------------------------------------------------------------------------
 
 # complex case now
 a = 2.0
@@ -65,11 +67,12 @@ c = 10.0
 d = a * b + c
 # print(d) # this is a simple linear combination of the variables a, b, and c
 
-#---------------------------------------------------------------------------------------------------------
 # now we'll calculate the derivative of d with respect to a, b, and c using the same method as before
 
-
-# 1. the influence of a on d if we change a by a small amount h, while keeping b and c constant
+# --------------------------------------------------------------------------------------------------------------------
+# 3a. Partial Derivative with respect to a (dd / da)
+# --------------------------------------------------------------------------------------------------------------------
+# the influence of a on d if we change a by a small amount h, while keeping b and c constant
 h = 0.0001
 a = 2.0
 b = -3.0
@@ -87,7 +90,10 @@ d2 = (a) * b + c
 # # since d2 is smaller than d1, the slope is negative, which means that increasing a decreases d, and vice versa
 
 
-# 2. the influence of b on d if we change b by a small amount h, while keeping a and c constant
+# --------------------------------------------------------------------------------------------------------------------
+# 3b. Partial Derivative with respect to b (dd / db)
+# --------------------------------------------------------------------------------------------------------------------
+# the influence of b on d if we change b by a small amount h, while keeping a and c constant
 h = 0.0001
 a = 2.0
 b = -3.0
@@ -103,7 +109,10 @@ d2 = a * (b) + c
 # print('slope', (d2 - d1) / h) # this is the derivative of d with respect to b, which tells us how much d changes when we change b by h
 
 
-# 3. the influence of c on d if we change c by a small amount h, while keeping a and b constant
+# --------------------------------------------------------------------------------------------------------------------
+# 3c. Partial Derivative with respect to c (dd / dc)
+# --------------------------------------------------------------------------------------------------------------------
+# the influence of c on d if we change c by a small amount h, while keeping a and b constant
 h = 0.0001
 a = 2.0
 b = -3.0
