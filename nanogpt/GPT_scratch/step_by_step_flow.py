@@ -1,11 +1,15 @@
+# --------------------------------------------------------------------------------------------------------------------
+# 1. Global Dimensions: Batch Size (B) vs. Block Size (T)
+# --------------------------------------------------------------------------------------------------------------------
+
 # block size - Yes—block_size is the maximum number of characters (tokens) in one single chunk (T can be up to block_size).
 # batch_size is how many separate chunks we process at the exact same time in one step (B).
 
-# Step-by-Step Flow (What Happens After What)
+# --------------------------------------------------------------------------------------------------------------------
+# 2. Complete Forward Pass Pipeline Flow (What Happens After What)
+# --------------------------------------------------------------------------------------------------------------------
 
 '''
-
-
     When you call logits, loss = m(xb, yb):
         1. get_batch / xb, yb:
             - xb has shape (B, T) (integer token IDs);
@@ -23,18 +27,16 @@
         5. Loss (when targets is given):
             - Flattens logits to (B*T, vocab_size) and targets to (B*T,),
                 then computes average cross-entropy loss (loss).
-
 '''
 
+# --------------------------------------------------------------------------------------------------------------------
+# 3. Concrete Example with Small Numbers (B=1, T=2, n_embd=4, vocab_size=5)
+# --------------------------------------------------------------------------------------------------------------------
 
 # so token embedding table stores some number of embeddings for each token
 # And token represents a single character in a chunk
 
-
-# Concrete Example with Tiny Numbers
-
 '''
-
 Let's use small numbers so you can track every shape and value:
     B = 1 sequence,
     T = 2 tokens (t = 0 and t = 1)
@@ -78,9 +80,13 @@ Step 1: Embeddings (x = tok_emb + pos_emb)
 
 
 #------------------------------------------------------------------------------------------------------------------------------
+'''
 
-            
+# --------------------------------------------------------------------------------------------------------------------
+# 4. Multi-Head Self-Attention Walkthrough (Q, K, V Projections) & FeedForward
+# --------------------------------------------------------------------------------------------------------------------
 
+'''
 Step 2: Inside One Block -> x = x + self.sa(x)
     self.sa has 2 heads, each with head_size = 2:
         Head 0 takes (1, 2, 4) -> outputs (1, 2, 2).
