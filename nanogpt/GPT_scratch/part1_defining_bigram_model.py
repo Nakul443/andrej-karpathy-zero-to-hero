@@ -239,6 +239,7 @@ class FeedForward(nn.Module):
 # 6. Transformer Block & BigramLanguageModel Class
 # --------------------------------------------------------------------------------------------------------------------
 
+
 # check explanations_part2.py
 class Block(nn.Module):
     """Transformer lock: communication followed by computation"""
