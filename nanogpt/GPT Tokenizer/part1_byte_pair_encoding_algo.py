@@ -1,9 +1,7 @@
-# 1. using utf-8
+# --------------------------------------------------------------------------------------------------------------------
+# 1. Raw UTF-8 Byte Encoding & Token List
+# --------------------------------------------------------------------------------------------------------------------
 
-# 2. we don't want to use the raw bytes of the utf-8 encoding
-
-
-# 3. the savior: byte-pair encoding algorithm
 text = (
     "Unicode! ᴜɴɪᴄᴏᴅᴇ? U̲N̲I̲C̲O̲D̲E̲! 🥺 The very name strikes fear and awe into the hearts of programmers worldwide. "
     "We all know we ought to \"support Unicode\" in our software (whatever that means—like using wchar_t for all the strings, right?). "
@@ -21,7 +19,10 @@ tokens = list(map(int, tokens)) # convert to a list of integers in range 0..255 
 # print("length:", len(tokens))
 
 
-# 4. find the pair of tokens that occur most frequently
+# --------------------------------------------------------------------------------------------------------------------
+# 2. Pair Frequency Statistics (get_stats)
+# --------------------------------------------------------------------------------------------------------------------
+
 def get_stats(ids):
     counts = {}
     for pair in zip(ids, ids[1:]): # pythonic way to iterate consecutive elements
@@ -33,10 +34,9 @@ stats = get_stats(tokens)
 # print(sorted(((v,k) for k,v in stats.items()), reverse=True))
 
 
-# 5. now we will iterate over the sequence and create a new token
-    # with the ID of 256 (cuz rest tokens are from 0 to 255)
-    # and everytime we see (101,32) (which is the most common, use print to understand)
-    # and replace it with 256
+# --------------------------------------------------------------------------------------------------------------------
+# 3. Pair Replacement Logic (merge)
+# --------------------------------------------------------------------------------------------------------------------
 
 top_pair = max(stats, key=lambda pair: stats[pair])
 print(top_pair)
@@ -67,29 +67,31 @@ tokens2 = merge(tokens, top_pair, 256)
 # you will notice a decrease in the overall length
 
 
-# 6. now we'll just do it again
-# find the most common pair and replace it
+# --------------------------------------------------------------------------------------------------------------------
+# 4. Iterative BPE Merge Training Loop
+# --------------------------------------------------------------------------------------------------------------------
 
-# -------------------------------------------------------------------------------------------------------------------
-# 7. while loop
-# -------------------------------------------------------------------------------------------------------------------
 '''
 the more steps we take
 larger will be our vocabulary
 the shorter will be our sequence
 in practice find the sweet spot 
+
+
+Each BPE merge adds 1 new token to your vocabulary
+and shrinks token sequence length
+(meaning more context fits in a window and attention runs faster).
+
+Too few merges keeps sequences long and slow;
+too many bloats embedding/output tables and creates rare, wasted tokens.
+In practice, you pick a middle ground (vocab_size)
+that compresses well without inflating the model unnecessarily.
 '''
 
+# check loop explanation.py to understand how this works
 
-# -------------------------------------------------------------------------------------------------------------------
-# 8.
-# a little detour before the while loop
-# adding a bigger "text"
-# -------------------------------------------------------------------------------------------------------------------
-
-# ---
 vocab_size = 276 # the desired final vocabulary size
-num_merges = vocab_size - 256
+num_merges = vocab_size - 256 # 256 of the final vocabulary slots are already taken by the raw byte tokens 0..255
 ids = list(tokens) # copy so we don't destroy the original list
 
 merges = {} # (int, int) -> int
@@ -102,14 +104,10 @@ for i in range(num_merges):
     merges[pair] = idx
 
 
-# -------------------------------------------------------------------------------------------------------------------
-# 9. compression ratio
-# -------------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 5. Vocabulary Compression Ratio Analysis
+# --------------------------------------------------------------------------------------------------------------------
+
 # print("token length:", len(tokens))
 # print("ids length:", len(ids))
 # print(f"compression ratio: {len(tokens) / len(ids):.2f}X")
-
-
-# -------------------------------------------------------------------------------------------------------------------
-# 10. 
-# -------------------------------------------------------------------------------------------------------------------

@@ -5,7 +5,7 @@ Given a sequence of integers in the range [0,vocab_size], what is the text?
 from part1_byte_pair_encoding_algo import get_stats, merge
 
 # --------------------------------------------------------------------------------------------------------------------
-# Setup from Part 1: BPE training to obtain 'merges' and 'ids'
+# 1. Setup from Part 1: BPE Training (merges & ids)
 # --------------------------------------------------------------------------------------------------------------------
 text = (
     "Unicode! ᴜɴɪᴄᴏᴅᴇ? U̲N̲I̲C̲O̲D̲E̲! 🥺 The very name strikes fear and awe into the hearts of programmers worldwide. "
@@ -30,7 +30,7 @@ for i in range(num_merges):
     merges[pair] = idx
 
 # --------------------------------------------------------------------------------------------------------------------
-# dictionary
+# 2. Building the Vocabulary Byte Map (vocab: Token ID -> Bytes)
 # --------------------------------------------------------------------------------------------------------------------
 """
 Every raw byte has an integer value from 0 to 255 (range(256)).
@@ -56,6 +56,10 @@ for (p0, p1), idx in merges.items():
     vocab[idx] = vocab[p0] + vocab[p1]
 
 
+# --------------------------------------------------------------------------------------------------------------------
+# 3. The decode Function (Byte Join & UTF-8 Decode)
+# --------------------------------------------------------------------------------------------------------------------
+
 def decode(ids):
     # given ids (list of integers), return Python string
     tokens = b"".join(
@@ -66,6 +70,10 @@ def decode(ids):
     )  # we will get a string; errors="replace" handles invalid bytes gracefully
     return text
 
+
+# --------------------------------------------------------------------------------------------------------------------
+# 4. Round-Trip Verification & Fallback Decoding
+# --------------------------------------------------------------------------------------------------------------------
 
 print(decode([128]))
 print(decode(ids))
