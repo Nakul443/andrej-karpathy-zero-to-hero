@@ -1,3 +1,7 @@
+# --------------------------------------------------------------------------------------------------------------------
+# 1. LayerNorm vs. BatchNorm & Pre-Norm Architecture
+# --------------------------------------------------------------------------------------------------------------------
+
 '''
 B. nn.LayerNorm(n_embd) and "Pre-Norm"
     In Block, you added self.ln1 and self.ln2,
@@ -20,6 +24,10 @@ Why "pre-norm" (self.ln1(x) before self.sa(...))?
 
 '''
 
+# --------------------------------------------------------------------------------------------------------------------
+# 2. Final LayerNorm before Language Model Head
+# --------------------------------------------------------------------------------------------------------------------
+
 # C. Final nn.LayerNorm(n_embd) in self.blocks
 '''
 What it does: Normalizes x one last time right after all Blocks finish,
@@ -28,6 +36,10 @@ just before self.lm_head(x) turns features into logits.
 Why: Gives the final lm_head layer clean, evenly scaled features to make predictions from.
 
 '''
+
+# --------------------------------------------------------------------------------------------------------------------
+# 3. Scaled Dot-Product Scaling Factor (1 / sqrt(head_size))
+# --------------------------------------------------------------------------------------------------------------------
 
 # D. k.shape[-1] ** -0.5 in Head.forward
 '''
@@ -40,7 +52,9 @@ Why:
     so k.shape[-1] is the exact dimension of the dot product being summed.
 '''
 
-
+# --------------------------------------------------------------------------------------------------------------------
+# 4. Self-Attention (Gathering) vs. FeedForward (Thinking)
+# --------------------------------------------------------------------------------------------------------------------
 
 # step by step flow of self-attention + feedforward
 '''
