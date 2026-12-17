@@ -13,9 +13,9 @@ from part1_defining_bigram_model import (
     vocab_size,
 )
 
-# ------------------------------------------------------------------------------------------------------
-# 1. Instantiate the model
-# ------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 1. Instantiate Transformer Model & AdamW Optimizer
+# --------------------------------------------------------------------------------------------------------------------
 m = BigramLanguageModel(vocab_size)
 m = m.to(device)
 
@@ -23,12 +23,12 @@ m = m.to(device)
 # we used gradient descent previously
 optimizer = torch.optim.AdamW(m.parameters(), lr=1e-3)
 
-# ------------------------------------------------------------------------------------------------------
-# 2. Training Loop
-# ------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 2. Evaluation Loss Estimation Function (@torch.no_grad estimate_loss)
+# --------------------------------------------------------------------------------------------------------------------
 batch_size = 32
-max_steps = 10000
-eval_interval = 1000
+max_steps = 1000  # calibrated for fast training on CPU
+eval_interval = 250
 eval_iters = 20
 
 
@@ -48,6 +48,10 @@ def estimate_loss():
     return losses
 
 
+# --------------------------------------------------------------------------------------------------------------------
+# 3. Training Loop (Mini-Batches & Gradient Descent via AdamW)
+# --------------------------------------------------------------------------------------------------------------------
+
 for steps in range(max_steps):
     # 1. Sample a batch of data (inputs xb and targets yb)
     xb, yb = get_batch("train", batch_size=batch_size)
@@ -61,7 +65,7 @@ for steps in range(max_steps):
     loss.backward()
     optimizer.step()
 
-    # Track train and validation loss every 500 steps
+    # Track train and validation loss periodically
     if steps % eval_interval == 0:
         losses = estimate_loss()
         print(
@@ -73,9 +77,9 @@ for steps in range(max_steps):
 losses = estimate_loss()
 print(f"final: train loss {losses['train']:.4f}, val loss {losses['val']:.4f}")
 
-# ------------------------------------------------------------------------------------------------------
-# 3. Generate text from the trained model
-# ------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 4. Text Generation / Autoregressive Sampling from Trained Model
+# --------------------------------------------------------------------------------------------------------------------
 context = torch.zeros((1, 1), dtype=torch.long, device=device)
 print("\n--- Generated text from trained Bigram model ---")
 

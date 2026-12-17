@@ -5,7 +5,7 @@ from torch import nn
 from torch.nn import functional as F
 
 # few notes about self-attention
-'''
+"""
 1. Attention as a communication mechanism:
 Think of it like nodes in a directed graph.
 Each node "looks at" and gathers information from other nodes.
@@ -30,7 +30,7 @@ Every example in a batch is processed completely independently. They never "talk
     Self-attention: Keys and values are produced from the same source as the queries.
     Cross-attention: Queries come from one source (labeled x in the notes),
         while keys and values come from some other, external source (e.g., an encoder module).
-'''
+"""
 
 torch.manual_seed(1337)
 
@@ -38,12 +38,16 @@ torch.manual_seed(1337)
 # 1. Toy Context Setup: Batch (B), Time (T), Channels (C)
 # --------------------------------------------------------------------------------------------------------------------
 
-B,T,C = 4,8,2 # batch, time (how many tokens at once, block_size), channels (vocab_size)
+B, T, C = (
+    4,
+    8,
+    2,
+)  # batch, time (how many tokens at once, block_size), channels (vocab_size)
 x = torch.randn(B, T, C)
 print(x.shape)
 
 # open the comments: flow should be from previous context to the next context
-'''
+"""
 token in the 5th location should not talk to the tokens in the 6th, 7th and the 8th position
 because they are the future tokens in the sequence
 
@@ -53,23 +57,23 @@ The token on the 5th location should only talk to the
 this way information only flows from previous context to current timestamp
 and we cannot get any information from the future because we are about to try to predict the future
 
-'''
+"""
 
 # easiest way for the tokens to communicate with each other
-'''
+"""
 do average of all the preceding elements
 
 eg:
 we're at the fifth token
 we will take the channels (vocab_size) from this step and all other steps and average them all
-'''
+"""
 
 # --------------------------------------------------------------------------------------------------------------------
 # 2. Version 1: Nested For-Loops (Averaging Past Tokens)
 # --------------------------------------------------------------------------------------------------------------------
 
 # explanation for xprev[b,] comma
-'''
+"""
 That comma is just how PyTorch lets you slice **multiple dimensions at once** instead of writing `x[b][:t+1]`.
 
 Since `x` has shape **`(4, 8, 2)`** (`B=4` sequences, `T=8` positions, `C=2` channels),
@@ -153,22 +157,26 @@ Calling `torch.mean(xprev, 0)` averages **down the rows (`dim = 0`)** for each c
 That squashes the `5` rows down into **one single row of `2` numbers**,
 shape `(2,)`, which gets saved into `xbow[0, 4]`
 the summary of position `4` and everything before it.
-'''
+"""
 
 # why b is not present in xprev
-'''
+"""
 Indexing x[b, ...] with a single integer b picks one batch item at a time instead of keeping a range of items.
 Because you are only looking at that one item on the current loop pass, the batch axis collapses out of xprev.
 That leaves only the time rows (t + 1) and channel columns (C), making xprev 2D instead of 3D.
-'''
+"""
 
 
 # bow - bag of words
 xbow = torch.zeros((B, T, C))
-for b in range(B): # loops through all sequences (batch)
-    for t in range(T): # inside one sequence (batch), loop through each character position
-        xprev = x[b,:t+1] # grab all tokens from the start up to the current spot, (t,C)
-        xbow[b,t] = torch.mean(xprev, 0)
+for b in range(B):  # loops through all sequences (batch)
+    for t in range(
+        T
+    ):  # inside one sequence (batch), loop through each character position
+        xprev = x[
+            b, : t + 1
+        ]  # grab all tokens from the start up to the current spot, (t,C)
+        xbow[b, t] = torch.mean(xprev, 0)
 
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -176,7 +184,7 @@ for b in range(B): # loops through all sequences (batch)
 # --------------------------------------------------------------------------------------------------------------------
 
 # explanation of the code
-'''
+"""
 Let's use a tiny example so you can see every number:
 
 * **`B = 2`** (2 batch items)
@@ -252,29 +260,35 @@ Multiply `wei @ x[0]`:
 `1/3 * ([2, 4] + [6, 8] + [10, 12])` = `1/3 * [18, 24]` = **`[6.0, 8.0]`** (average of steps 0..2)
 
 Exact same running average as the two `for` loops—just done in one clean matrix multiply!
-'''
+"""
 
 wei = torch.tril(torch.ones(T, T))
-wei = wei / wei.sum(1, keepdim=True) # sum all columns along rows and keep the dimensions
-xbow2 = wei @ x # (T, T) @ (B, T, C) -> pytorch will convert it into (B, T, T) so final result becomes -> (B, T, C)
+wei = wei / wei.sum(
+    1, keepdim=True
+)  # sum all columns along rows and keep the dimensions
+xbow2 = (
+    wei @ x
+)  # (T, T) @ (B, T, C) -> pytorch will convert it into (B, T, T) so final result becomes -> (B, T, C)
 
 # --------------------------------------------------------------------------------------------------------------------
 # 4. Version 3: Softmax Normalization of Causal Mask (-inf Trick)
 # --------------------------------------------------------------------------------------------------------------------
 
-'''
+"""
 softmax will exponentiate all the terms and then divide them by the sum
-'''
+"""
 
 tril = torch.tril(torch.ones(T, T))
 wei = torch.zeros((T, T))
-wei = wei.masked_fill(tril == 0, float('-inf')) # turn all zeros into -inf so tokens from the past cannot communicate with the future ones
+wei = wei.masked_fill(
+    tril == 0, float("-inf")
+)  # turn all zeros into -inf so tokens from the past cannot communicate with the future ones
 wei = F.softmax(wei, dim=-1)
 xbow3 = wei @ x
 torch.allclose(xbow, xbow3)
 
 # idea behind '-inf'
-'''
+"""
 Where it comes from:
     PyTorch tensor masking (masked_fill) paired with negative infinity (float('-inf')).
 
@@ -284,31 +298,31 @@ Why:
     which would still give future tokens weight!
     Setting forbidden positions to -inf makes exp(-inf) = 0.0,
     completely blocking future tokens from leaking into the current token.
-'''
+"""
 
 # --------------------------------------------------------------------------------------------------------------------
 # 5. Version 4: Self-Attention (Data-Dependent Keys, Queries & Values)
 # --------------------------------------------------------------------------------------------------------------------
 
 # why self-attention is needed
-'''
+"""
 In Versions 1-3, wei was fixed and blind to token content:
     Every sequence in the batch got the exact same weights (1/1, 1/2 + 1/2, 1/3 + 1/3 + 1/3).
     A vowel, a consonant, a space, or punctuation all averaged earlier tokens using the exact same rigid formula.
     Self-attention fixes that by making the weights data-dependent
     different tokens can pay different amounts of attention to different earlier tokens based on what they actually are.
-'''
+"""
 
 # what does the key = nn.Linear(C, head_size, bias=False) do?
-'''
+"""
 That tells PyTorch:
     Take C (2) numbers in (each token's current feature vector in x).
     Output head_size (4) numbers out (the new key vector for that token).
-'''
+"""
 
 # wei = q @ k.transpose(-2,-1) # (B, T, 16) @ (B, 16, T)
 # why transpose?
-'''
+"""
 Because `@` (`torch.matmul`) requires the **inner dimensions to match**
 and you want a **`(T, T)` grid** of dot products between every query and every key.
 
@@ -357,19 +371,21 @@ In `(A, B, C) @ (A, C, D)`, the inner pair being multiplied together is
     Here, both of those are **`4`**.
 
 Then those `4`s get summed out, leaving the outer dimensions **`3` and `3**` -> `(1, 3, 3)`.
-'''
+"""
 
 head_size = 16
 key = nn.Linear(C, head_size, bias=False)
 query = nn.Linear(C, head_size, bias=False)
 value = nn.Linear(C, head_size, bias=False)
-k = key(x) # (B, T, 16)
-q = query(x) # (B, T, 16)
-wei = q @ k.transpose(-2,-1) # (B, T, 16) @ (B, 16, T)
+k = key(x)  # (B, T, 16)
+q = query(x)  # (B, T, 16)
+wei = q @ k.transpose(-2, -1)  # (B, T, 16) @ (B, 16, T)
 
 tril = torch.tril(torch.ones(T, T))
 # wei = torch.zeros((T, T))
-wei = wei.masked_fill(tril == 0, float('-inf')) # turn all zeros into -inf so tokens from the past cannot communicate with the future ones
+wei = wei.masked_fill(
+    tril == 0, float("-inf")
+)  # turn all zeros into -inf so tokens from the past cannot communicate with the future ones
 wei = F.softmax(wei, dim=-1)
 
 v = value(x)

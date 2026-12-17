@@ -19,9 +19,9 @@ if __name__ == "__main__":
     print(vocab_size)
 
 
-# ------------------------------------------------------------------
-# 1. Tokenizing the input text
-# ------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 1. Load Dataset & Character Tokenizer (stoi / itos)
+# --------------------------------------------------------------------------------------------------------------------
 
 """
 tokenize means convert raw text as a string to some sequence of integers
@@ -58,9 +58,9 @@ decode = lambda l: "".join(
 # different types of tokenizers and how it would affect the working
 # check: explanations.txt
 
-# ------------------------------------------------------------------
-# using the tokenizer on the entire names dataset
-# ------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 2. Tokenize Entire Text Dataset
+# --------------------------------------------------------------------------------------------------------------------
 
 data = torch.tensor(encode(text), dtype=torch.long)
 # print(data.shape, data.dtype) # output: torch.Size([1115394]) torch.int64
@@ -73,18 +73,18 @@ tensor([18, 47, 56, 57, 58,  1, 15, 47, 58, 47, 64, 43, 52, 39,  1, 44, 53, 56,
         (This will continue for exactly 1000 numbers)])
 """
 
-# ------------------------------------------------------------------
-# splitting the data into training and validation
-# ------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 3. Train (90%) and Validation (10%) Data Splits
+# --------------------------------------------------------------------------------------------------------------------
 
 n = int(0.9 * len(data))  # first 90% training data, rest validation
 train_data = data[:n]
 val_data = data[n:]
 
 
-# ------------------------------------------------------------------------------------------------------
-# pushing data into the transformer so it can train and learn those patterns
-# -----------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 4. Hyperparameters & Batch Generation (get_batch)
+# --------------------------------------------------------------------------------------------------------------------
 
 """
 we won't feed the entire text into the transformer all at once
@@ -99,17 +99,12 @@ and these chunks are a length and that maximum length is called block_size
 # ix = torch.randint(len(data) - block_size, (batch_size,))
 # check: explanations.txt
 
-# ------------------------------------------------------------------------------------------------------
-# pushing data into the transformer so it can train and learn those patterns
-# -----------------------------------------------------------------------------------------------------
-
-
 torch.manual_seed(1337)
-batch_size = 64  # how many independent sequences will we process in parallel?
-block_size = 256  # what is the maximum context length for predictions? (no of tokens in each chunk)
-n_embd = 384  # every head will have n_embd / n_head dimensions
-n_head = 6
-n_layer = 6
+batch_size = 32  # how many independent sequences will we process in parallel?
+block_size = 64  # maximum context length for predictions (tokens in each chunk)
+n_embd = 64  # embedding dimensions
+n_head = 4
+n_layer = 4
 dropout = 0.2
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -128,33 +123,23 @@ def get_batch(split, batch_size=batch_size):
     return x, y
 
 
-# ------------------------------------------------------------------------------------------------------
-
-# -----------------------------------------------------------------------------------------------------
-
 # how get_batch works
 # check: explanations.txt
 
-# ------------------------------------------------------------------------------------------------------
-
-# -----------------------------------------------------------------------------------------------------
-
-xb, yb = get_batch("train")
 if __name__ == "__main__":
+    xb, yb = get_batch("train")
     # print('inputs:')
-    # print(xb.shape) # output: torch.Size([4, 8])
+    # print(xb.shape)
     # print(xb)
     # print('targets:')
     # print(yb.shape)
-    print(yb)
+    print("Sample targets shape:", yb.shape)
 
-# print('----')
-
-for b in range(batch_size):  # batch dimension
-    for t in range(block_size):  # time dimension
-        context = xb[b, : t + 1]
-        target = yb[b, t]
-        # print(f"when input is {context.tolist()} the target: {target}")
+    for b in range(min(batch_size, 4)):  # inspect first few examples
+        for t in range(min(block_size, 8)):
+            context = xb[b, : t + 1]
+            target = yb[b, t]
+            # print(f"when input is {context.tolist()} the target: {target}")
 
 """
 xb:
@@ -170,17 +155,38 @@ tensor([[43, 58,  5, 57,  1, 46, 43, 39],
         [17, 27, 10,  0, 21,  1, 54, 39]])
 """
 
-# ------------------------------------------------------------------------------------------------------
-# Implementing the bigram model
-# -----------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 5. Transformer Modules: Head, MultiHeadAttention & FeedForward
+# --------------------------------------------------------------------------------------------------------------------
 
-# Why did we add token_embedding and pos_embedding
-# the need of having so many things separately
-# check: explanations.txt
 
-# ------------------------------------------------------------------------------------------------------
-# Implementing the bigram model
-# -----------------------------------------------------------------------------------------------------
+class Head(nn.Module):
+    """one head of self-attention"""
+
+    tril: torch.Tensor
+
+    def __init__(self, head_size):
+        super().__init__()
+        self.key = nn.Linear(n_embd, head_size, bias=False)
+        self.query = nn.Linear(n_embd, head_size, bias=False)
+        self.value = nn.Linear(n_embd, head_size, bias=False)
+        self.register_buffer("tril", torch.tril(torch.ones(block_size, block_size)))
+
+    def forward(self, x):
+        B, T, C = x.shape
+        k = self.key(x)  # (B,T,C)
+        q = self.query(x)  # (B,T,C)
+        # compute attention scores ("affinities")
+        wei = (
+            q @ k.transpose(-2, -1) * k.shape[-1] ** -0.5
+        )  # (B, T, C) @ (B, C, T) -> (B, T, T)
+        wei = wei.masked_fill(self.tril[:T, :T] == 0, float("-inf"))  # (B, T, T)
+        wei = F.softmax(wei, dim=-1)  # (B, T, T)
+        # perform the weighted aggregation of the values
+        v = self.value(x)  # (B,T,C)
+        out = wei @ v  # (B, T, T) @ (B, T, C) -> (B, T, C)
+        return out
+
 
 # Instead of using just one attention head (Head),
 # MultiHeadAttention runs multiple heads in parallel and combines their results.
@@ -228,6 +234,10 @@ class FeedForward(nn.Module):
     def forward(self, x):
         return self.net(x)
 
+
+# --------------------------------------------------------------------------------------------------------------------
+# 6. Transformer Block & BigramLanguageModel Class
+# --------------------------------------------------------------------------------------------------------------------
 
 # check explanations_part2.py
 class Block(nn.Module):
@@ -399,55 +409,24 @@ class BigramLanguageModel(nn.Module):
         # check: explanations.txt
 
 
-# -----------------------------------------------------------------------------------------------------------------------------
-# what the head class does
-# -----------------------------------------------------------------------------------------------------------------------------
-
-# what the head class does
-# check: explanations.txt
-
-# -----------------------------------------------------------------------------------------------------------------------------
-# what the head class does
-# -----------------------------------------------------------------------------------------------------------------------------
-
-
-class Head(nn.Module):
-    """one head of self-attention"""
-
-    tril: torch.Tensor
-
-    def __init__(self, head_size):
-        super().__init__()
-        self.key = nn.Linear(n_embd, head_size, bias=False)
-        self.query = nn.Linear(n_embd, head_size, bias=False)
-        self.value = nn.Linear(n_embd, head_size, bias=False)
-        self.register_buffer("tril", torch.tril(torch.ones(block_size, block_size)))
-
-    def forward(self, x):
-        B, T, C = x.shape
-        k = self.key(x)  # (B,T,C)
-        q = self.query(x)  # (B,T,C)
-        # compute attention scores ("affinities")
-        wei = (
-            q @ k.transpose(-2, -1) * k.shape[-1] ** -0.5
-        )  # (B, T, C) @ (B, C, T) -> (B, T, T)
-        wei = wei.masked_fill(self.tril[:T, :T] == 0, float("-inf"))  # (B, T, T)
-        wei = F.softmax(wei, dim=-1)  # (B, T, T)
-        # perform the weighted aggregation of the values
-        v = self.value(x)  # (B,T,C)
-        out = wei @ v  # (B, T, T) @ (B, T, C) -> (B, T, C)
-        return out
-
+# --------------------------------------------------------------------------------------------------------------------
+# 7. Model Forward Pass & Loss Calculation Demo
+# --------------------------------------------------------------------------------------------------------------------
 
 # For example:
 # vocab_size = 65
 # xb = torch.randint(0, vocab_size, (4, 8))
 # yb = torch.randint(0, vocab_size, (4, 8))
 
-m = BigramLanguageModel(vocab_size)
-logits, loss = m(xb, yb)
+if __name__ == "__main__":
+    m = BigramLanguageModel(vocab_size)
+    xb, yb = get_batch("train")
+    logits, loss = m(xb, yb)
+    print("Initial batch loss:", loss.item())
 
 
+# --------------------------------------------------------------------------------------------------------------------
+# 8. Full Transformer Pipeline Architecture Flow
 # --------------------------------------------------------------------------------------------------------------------
 
 # Raw Text & Char Tokenizer (stoi/itos)
