@@ -33,6 +33,11 @@ Every example in a batch is processed completely independently. They never "talk
 '''
 
 torch.manual_seed(1337)
+
+# --------------------------------------------------------------------------------------------------------------------
+# 1. Toy Context Setup: Batch (B), Time (T), Channels (C)
+# --------------------------------------------------------------------------------------------------------------------
+
 B,T,C = 4,8,2 # batch, time (how many tokens at once, block_size), channels (vocab_size)
 x = torch.randn(B, T, C)
 print(x.shape)
@@ -59,9 +64,9 @@ we're at the fifth token
 we will take the channels (vocab_size) from this step and all other steps and average them all
 '''
 
-#--------------------------------------------------------------------------------------------------------------
-# taking average of all the channels from each step: very inefficient
-#--------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 2. Version 1: Nested For-Loops (Averaging Past Tokens)
+# --------------------------------------------------------------------------------------------------------------------
 
 # explanation for xprev[b,] comma
 '''
@@ -166,9 +171,9 @@ for b in range(B): # loops through all sequences (batch)
         xbow[b,t] = torch.mean(xprev, 0)
 
 
-#--------------------------------------------------------------------------------------------------------------
-# efficient way of taking the averages: torch.tril
-#--------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 3. Version 2: Matrix Multiplication with Lower Triangular Matrix (torch.tril)
+# --------------------------------------------------------------------------------------------------------------------
 
 # explanation of the code
 '''
@@ -253,9 +258,9 @@ wei = torch.tril(torch.ones(T, T))
 wei = wei / wei.sum(1, keepdim=True) # sum all columns along rows and keep the dimensions
 xbow2 = wei @ x # (T, T) @ (B, T, C) -> pytorch will convert it into (B, T, T) so final result becomes -> (B, T, C)
 
-#--------------------------------------------------------------------------------------------------------------
-# version 3: using softmax
-#--------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 4. Version 3: Softmax Normalization of Causal Mask (-inf Trick)
+# --------------------------------------------------------------------------------------------------------------------
 
 '''
 softmax will exponentiate all the terms and then divide them by the sum
@@ -281,9 +286,9 @@ Why:
     completely blocking future tokens from leaking into the current token.
 '''
 
-#--------------------------------------------------------------------------------------------------------------
-# version 4: self-attention
-#--------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------------------------
+# 5. Version 4: Self-Attention (Data-Dependent Keys, Queries & Values)
+# --------------------------------------------------------------------------------------------------------------------
 
 # why self-attention is needed
 '''
