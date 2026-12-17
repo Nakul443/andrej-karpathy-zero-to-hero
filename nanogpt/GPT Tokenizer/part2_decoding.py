@@ -60,6 +60,7 @@ for (p0, p1), idx in merges.items():
 # 3. The decode Function (Byte Join & UTF-8 Decode)
 # --------------------------------------------------------------------------------------------------------------------
 
+
 def decode(ids):
     # given ids (list of integers), return Python string
     tokens = b"".join(

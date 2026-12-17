@@ -2,7 +2,8 @@
     "python-envs.defaultEnvManager": "ms-python.python:system",
     "python.defaultInterpreterPath": "/usr/bin/python3",
     "python.analysis.extraPaths": [
-        "/home/me/.local/lib/python3.14/site-packages"
+        "/home/me/.local/lib/python3.14/site-packages",
+        "./nanogpt/GPT Tokenizer/part5_"
     ],
     "python-envs.pythonProjects": [
         {

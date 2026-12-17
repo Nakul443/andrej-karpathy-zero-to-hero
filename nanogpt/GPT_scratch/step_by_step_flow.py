@@ -9,25 +9,25 @@
 # 2. Complete Forward Pass Pipeline Flow (What Happens After What)
 # --------------------------------------------------------------------------------------------------------------------
 
-'''
-    When you call logits, loss = m(xb, yb):
-        1. get_batch / xb, yb:
-            - xb has shape (B, T) (integer token IDs);
-            - yb has shape (B, T) (the next token ID at each spot).
-        2. Token + Position Embeddings:
-            - tok_emb looks up each token ID in token_embedding_table -> (B, T, n_embd).
-            - pos_emb looks up 0..T-1 in position_embedding_table -> (T, n_embd).
-            - x = tok_emb + pos_emb -> (B, T, n_embd).
-        3. self.blocks(x) (3 Blocks in sequence):
-            - Each Block does x = x + self.sa(x) (multi-head causal self-attention + projection, added to x),
-                then x = x + self.ffwd(x) (expand by 4x, ReLU, shrink back, added to x).
-            - Shape stays (B, T, n_embd) entering and leaving every Block.
-        4. logits = self.lm_head(x):
-            - Converts each token's n_embd vector into vocab_size raw scores -> (B, T, vocab_size).
-        5. Loss (when targets is given):
-            - Flattens logits to (B*T, vocab_size) and targets to (B*T,),
-                then computes average cross-entropy loss (loss).
-'''
+"""
+When you call logits, loss = m(xb, yb):
+    1. get_batch / xb, yb:
+        - xb has shape (B, T) (integer token IDs);
+        - yb has shape (B, T) (the next token ID at each spot).
+    2. Token + Position Embeddings:
+        - tok_emb looks up each token ID in token_embedding_table -> (B, T, n_embd).
+        - pos_emb looks up 0..T-1 in position_embedding_table -> (T, n_embd).
+        - x = tok_emb + pos_emb -> (B, T, n_embd).
+    3. self.blocks(x) (3 Blocks in sequence):
+        - Each Block does x = x + self.sa(x) (multi-head causal self-attention + projection, added to x),
+            then x = x + self.ffwd(x) (expand by 4x, ReLU, shrink back, added to x).
+        - Shape stays (B, T, n_embd) entering and leaving every Block.
+    4. logits = self.lm_head(x):
+        - Converts each token's n_embd vector into vocab_size raw scores -> (B, T, vocab_size).
+    5. Loss (when targets is given):
+        - Flattens logits to (B*T, vocab_size) and targets to (B*T,),
+            then computes average cross-entropy loss (loss).
+"""
 
 # --------------------------------------------------------------------------------------------------------------------
 # 3. Concrete Example with Small Numbers (B=1, T=2, n_embd=4, vocab_size=5)
@@ -36,7 +36,7 @@
 # so token embedding table stores some number of embeddings for each token
 # And token represents a single character in a chunk
 
-'''
+"""
 Let's use small numbers so you can track every shape and value:
     B = 1 sequence,
     T = 2 tokens (t = 0 and t = 1)
@@ -80,13 +80,13 @@ Step 1: Embeddings (x = tok_emb + pos_emb)
 
 
 #------------------------------------------------------------------------------------------------------------------------------
-'''
+"""
 
 # --------------------------------------------------------------------------------------------------------------------
 # 4. Multi-Head Self-Attention Walkthrough (Q, K, V Projections) & FeedForward
 # --------------------------------------------------------------------------------------------------------------------
 
-'''
+"""
 Step 2: Inside One Block -> x = x + self.sa(x)
     self.sa has 2 heads, each with head_size = 2:
         Head 0 takes (1, 2, 4) -> outputs (1, 2, 2).
@@ -111,4 +111,4 @@ Step 4: Repeat Across All 3 Blocks, Then lm_head
         now enriched by three cycles of attention + feed-forward updates.
     self.lm_head = nn.Linear(4, 5) turns each token's 4 numbers into 5 raw scores (logits of shape (1, 2, 5)),
         which are then compared against yb using F.cross_entropy to compute loss.
-'''
+"""
